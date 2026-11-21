@@ -1,0 +1,463 @@
+package dev.diylib.client.ui;
+
+import dev.diylib.animation.RetargetableValue;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.IntSupplier;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+public final class DiyUiLayers {
+    public enum Plane { TILE, POPUP, MODAL }
+
+    public record Area(int x, int y, int width, int height) {
+        public Area {
+            if (width < 0 || height < 0) throw new IllegalArgumentException("Negative layer size");
+        }
+
+        public int right() { return x + width; }
+        public int bottom() { return y + height; }
+
+        public boolean contains(double mouseX, double mouseY) {
+            return mouseX >= x && mouseX < right() && mouseY >= y && mouseY < bottom();
+        }
+
+        public boolean intersects(Area other) {
+            return width > 0 && height > 0 && other.width > 0 && other.height > 0
+                    && x < other.right() && right() > other.x && y < other.bottom() && bottom() > other.y;
+        }
+
+        public Area at(int x, int y) { return new Area(x, y, width, height); }
+    }
+
+    @FunctionalInterface
+    public interface Layer {
+        void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta);
+        default boolean visible() { return true; }
+        default boolean click(MouseButtonEvent event, boolean doubleClick) { return false; }
+        default boolean release(MouseButtonEvent event) { return false; }
+        default boolean drag(MouseButtonEvent event, double dx, double dy) { return false; }
+        default boolean scroll(double x, double y, double amount) { return false; }
+        default boolean key(KeyEvent event) { return false; }
+    }
+
+    public record HoverPriority(double lift, double lower, long durationMillis) {
+        public HoverPriority {
+            if (!Double.isFinite(lift) || !Double.isFinite(lower) || lift < 0 || lower < 0
+                    || durationMillis <= 0 || durationMillis > Long.MAX_VALUE / 1_000_000)
+                throw new IllegalArgumentException("Invalid hover priority");
+        }
+    }
+
+    public static final class Group {
+        private final DiyUiLayers owner;
+        private final Plane plane;
+        private final long order;
+        private final RetargetableValue motion;
+        private double currentPriority;
+        private double targetPriority;
+
+        private Group(DiyUiLayers owner, Plane plane, double priority, long order) {
+            this.owner = owner;
+            this.plane = Objects.requireNonNull(plane);
+            this.order = order;
+            currentPriority = targetPriority = finitePriority(priority);
+            motion = new RetargetableValue(currentPriority, 190_000_000);
+        }
+
+        public double priority() { return targetPriority; }
+
+        public void setPriority(double priority) {
+            currentPriority = targetPriority = finitePriority(priority);
+            motion.reset(currentPriority);
+            owner.layers.get(plane).sort(BY_PRIORITY);
+        }
+
+        public void animatePriority(double priority) {
+            targetPriority = finitePriority(priority);
+            motion.target(targetPriority, System.nanoTime());
+        }
+    }
+
+    private static final class Entry {
+        private final Layer layer;
+        private final Supplier<Area> bounds;
+        private final double hoverDim;
+        private final RetargetableValue dim;
+        private final Group group;
+        private long order;
+        private final HoverPriority hover;
+        private final RetargetableValue hoverOffset;
+        private double priority, offset;
+        private IntSupplier blur;
+
+        private Entry(Layer layer, double priority, Supplier<Area> bounds, double hoverDim,
+                      Group group, long order, HoverPriority hover) {
+            this.layer = Objects.requireNonNull(layer);
+            this.bounds = bounds;
+            this.hoverDim = Math.clamp(hoverDim, 0, 1);
+            this.group = group;
+            this.order = order;
+            this.hover = hover;
+            setPriority(priority);
+            dim = this.hoverDim > 0 ? new RetargetableValue(0, 145_000_000) : null;
+            hoverOffset = hover == null ? null : new RetargetableValue(0, hover.durationMillis() * 1_000_000);
+        }
+
+        private void setPriority(double value) { priority = checkedPriority(value); }
+
+        private double checkedPriority(double value) {
+            value = finitePriority(value);
+            if (hover != null) {
+                finitePriority(value + hover.lift());
+                finitePriority(value - hover.lower());
+            }
+            return value;
+        }
+
+        private double parentPriority() { return group == null ? priority : group.currentPriority; }
+        private long parentOrder() { return group == null ? order : group.order; }
+        private double localPriority() { return priority + offset; }
+    }
+
+    private static double finitePriority(double value) {
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("Priority must be finite");
+        return value == 0 ? 0 : value;
+    }
+
+    private static final Plane[] PLANES = Plane.values();
+    // local priority only affects order within a group
+    private static final Comparator<Entry> BY_PRIORITY = Comparator.comparingDouble(Entry::parentPriority)
+            .thenComparingLong(Entry::parentOrder)
+            .thenComparingDouble(Entry::localPriority)
+            .thenComparingLong(entry -> entry.order);
+    private final EnumMap<Plane, List<Entry>> layers = new EnumMap<>(Plane.class);
+    private Entry captured;
+    private WidgetLayer focusedWidget;
+    private long nextOrder;
+
+    public DiyUiLayers() {
+        for (Plane plane : PLANES) layers.put(plane, new ArrayList<>());
+    }
+
+    public Group group(Plane plane, double priority) {
+        return new Group(this, plane, priority, nextOrder++);
+    }
+
+    public void add(Plane plane, Layer layer) { add(plane, 0, layer); }
+
+    public void add(Plane plane, int priority, Layer layer) { add(plane, (double) priority, layer); }
+
+    public void add(Plane plane, double priority, Layer layer) {
+        add(plane, priority, null, 0, layer);
+    }
+
+    public void add(Plane plane, int priority, Supplier<Area> bounds, double hoverDim, Layer layer) {
+        add(plane, (double) priority, bounds, hoverDim, layer);
+    }
+
+    public void add(Plane plane, double priority, Supplier<Area> bounds, double hoverDim, Layer layer) {
+        add(plane, new Entry(layer, priority, bounds, hoverDim, null, nextOrder++, null));
+    }
+
+    public void add(Group group, double priority, Supplier<Area> bounds, double hoverDim,
+                    HoverPriority hover, Layer layer) {
+        requireGroup(group);
+        add(group.plane, new Entry(layer, priority, bounds, hoverDim, group, nextOrder++, hover));
+    }
+
+    public Layer addWidget(Group group, double priority, HoverPriority hover, AbstractWidget widget) {
+        var layer = new WidgetLayer(Objects.requireNonNull(widget));
+        add(group, priority, () -> new Area(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()),
+                0, hover, layer);
+        return layer;
+    }
+
+    private void requireGroup(Group group) {
+        if (group.owner != this) throw new IllegalArgumentException("Group belongs to another layer stack");
+    }
+
+    private void add(Plane plane, Entry entry) {
+        var planeLayers = layers.get(plane);
+        planeLayers.add(entry);
+        planeLayers.sort(BY_PRIORITY);
+    }
+
+    public void setPriority(Plane plane, Layer layer, int priority) { setPriority(plane, layer, (double) priority); }
+
+    public void setPriority(Plane plane, Layer layer, double priority) {
+        setPriority(plane, null, layer, priority);
+    }
+
+    public void setPriority(Group group, Layer layer, double priority) {
+        requireGroup(group);
+        setPriority(group.plane, group, layer, priority);
+    }
+
+    private void setPriority(Plane plane, Group group, Layer layer, double priority) {
+        var planeLayers = layers.get(plane);
+        for (Entry entry : planeLayers) {
+            if (entry.group == group && entry.layer == layer) {
+                entry.setPriority(priority);
+                planeLayers.sort(BY_PRIORITY);
+                return;
+            }
+        }
+    }
+
+    void reorder(Group group, List<Layer> backToFront) {
+        requireGroup(group);
+        var plane = layers.get(group.plane);
+        var entries = new ArrayList<Entry>();
+        for (Layer layer : backToFront) {
+            Entry match = plane.stream().filter(entry -> entry.group == group && entry.layer == layer)
+                    .findFirst().orElseThrow(() -> new IllegalStateException("Child layer is detached"));
+            entries.add(match);
+        }
+        // move entries without recreating focused or animated widgets
+        record Slot(double priority, long order) {}
+        var slots = entries.stream().sorted(Comparator.comparingDouble((Entry entry) -> entry.priority)
+                        .thenComparingLong(entry -> entry.order))
+                .map(entry -> new Slot(entry.priority, entry.order)).toList();
+        for (int i = 0; i < entries.size(); i++) entries.get(i).checkedPriority(slots.get(i).priority());
+        for (int i = 0; i < entries.size(); i++) {
+            var entry = entries.get(i);
+            var slot = slots.get(i);
+            entry.priority = slot.priority();
+            entry.order = slot.order();
+        }
+        plane.sort(BY_PRIORITY);
+    }
+
+    public void setBlur(Plane plane, Layer layer, IntSupplier radius) {
+        for (Entry entry : layers.get(plane)) {
+            if (entry.layer == layer) {
+                entry.blur = radius;
+                return;
+            }
+        }
+    }
+
+    public void remove(Plane plane, Layer layer) {
+        remove(plane, entry -> entry.layer == layer);
+    }
+
+    void remove(Group group, Layer layer) {
+        requireGroup(group);
+        remove(group.plane, entry -> entry.group == group && entry.layer == layer);
+    }
+
+    private void remove(Plane plane, Predicate<Entry> matches) {
+        layers.get(plane).removeIf(entry -> {
+            if (!matches.test(entry)) return false;
+            if (captured == entry) captured = null;
+            if (focusedWidget == entry.layer) focusWidget(null);
+            return true;
+        });
+    }
+
+    public Runnable rememberFocus() {
+        WidgetLayer previous = focusedWidget;
+        return () -> {
+            if (previous == null) return;
+            for (Plane plane : PLANES) {
+                for (Entry entry : layers.get(plane)) {
+                    if (entry.layer == previous && previous.visible() && previous.widget.active
+                            && (plane == Plane.MODAL || !hasVisibleModal())) {
+                        focusWidget(previous);
+                        return;
+                    }
+                }
+            }
+        };
+    }
+
+    public void clear() {
+        captured = null;
+        focusWidget(null);
+        layers.values().forEach(List::clear);
+    }
+
+    private static void samplePriorities(List<Entry> entries, long now) {
+        for (Entry entry : entries) {
+            if (entry.group != null) entry.group.currentPriority = entry.group.motion.value(now);
+            if (entry.hoverOffset != null) entry.offset = entry.hoverOffset.value(now);
+        }
+        entries.sort(BY_PRIORITY);
+    }
+
+    public void draw(Plane plane, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        var planeLayers = layers.get(plane);
+        long now = System.nanoTime();
+        // use one frame timestamp for all priority animations
+        samplePriorities(planeLayers, now);
+        boolean coveredByModal = plane != Plane.MODAL && hasVisibleModal();
+        if (coveredByModal) {
+            mouseX = -1;
+            mouseY = -1;
+        }
+        final int pointerX = mouseX, pointerY = mouseY;
+        Entry hovered = null;
+        for (Entry entry : planeLayers.reversed()) {
+            if (entry.layer.visible() && entry.bounds != null && entry.bounds.get().contains(mouseX, mouseY)) {
+                hovered = entry;
+                break;
+            }
+        }
+        for (Entry entry : planeLayers) {
+            if (entry.hoverOffset != null) {
+                double target = hovered == null || hovered.group != entry.group || !entry.layer.visible() ? 0
+                        : hovered == entry ? entry.hover.lift() : -entry.hover.lower();
+                entry.hoverOffset.target(target, now);
+            }
+            if (!entry.layer.visible()) continue;
+            if (entry.bounds == null) {
+                drawLayer(graphics, () -> entry.layer.draw(graphics, pointerX, pointerY, delta));
+                continue;
+            }
+            Area area = entry.bounds.get();
+            if (entry.blur != null) DiyBlur.behind(graphics, area, entry.blur.getAsInt());
+            if (entry.dim != null) entry.dim.target(hovered != null && entry != hovered ? entry.hoverDim : 0, now);
+            boolean ownPointer = hovered == entry;
+            drawTile(graphics, area, () -> {
+                entry.layer.draw(graphics, ownPointer ? pointerX : -1, ownPointer ? pointerY : -1, delta);
+                if (entry.dim != null) dim(graphics, area, entry.dim.value(now));
+            });
+        }
+    }
+
+    public static void dim(GuiGraphicsExtractor graphics, Area area, double opacity) {
+        int alpha = (int) Math.round(255 * Math.clamp(opacity, 0, 1));
+        if (alpha > 0) graphics.fill(area.x(), area.y(), area.right(), area.bottom(), alpha << 24);
+    }
+
+    public static void drawLayer(GuiGraphicsExtractor graphics, Runnable draw) {
+        graphics.nextStratum();
+        draw.run();
+    }
+
+    public static void drawTile(GuiGraphicsExtractor graphics, Area area, Runnable draw) {
+        if (area.width() > 0 && area.height() > 0) drawLayer(graphics, () -> clip(graphics, area, draw));
+    }
+
+    public static Area verticalReveal(Area bounds, boolean upwards, double progress) {
+        double fraction = Math.clamp(progress, 0, 1);
+        int shown = (int) Math.floor(bounds.height() * fraction);
+        return new Area(bounds.x(), upwards ? bounds.bottom() - shown : bounds.y(), bounds.width(), shown);
+    }
+
+    public static void clip(GuiGraphicsExtractor graphics, Area area, Runnable draw) {
+        if (area.width() == 0 || area.height() == 0) return;
+        graphics.enableScissor(area.x(), area.y(), area.right(), area.bottom());
+        try {
+            draw.run();
+        } finally {
+            graphics.disableScissor();
+        }
+    }
+
+    public boolean click(MouseButtonEvent event, boolean doubleClick) {
+        captured = null;
+        boolean handled = dispatch(entry -> {
+            if (entry.bounds != null && !entry.bounds.get().contains(event.x(), event.y())) return false;
+            if (entry.layer.click(event, doubleClick)) {
+                if (registered(entry)) {
+                    if (entry.bounds != null) captured = entry;
+                    focusWidget(entry.layer instanceof WidgetLayer widget ? widget : null);
+                }
+                return true;
+            }
+            if (entry.bounds != null) {
+                focusWidget(null);
+                return true;
+            }
+            return false;
+        });
+        if (!handled) focusWidget(null);
+        return handled;
+    }
+
+    private void focusWidget(WidgetLayer next) {
+        if (focusedWidget == next) return;
+        if (focusedWidget != null) focusedWidget.widget.setFocused(false);
+        focusedWidget = next;
+        if (next != null) next.widget.setFocused(true);
+    }
+
+    private boolean registered(Entry entry) {
+        for (var plane : layers.values()) if (plane.contains(entry)) return true;
+        return false;
+    }
+
+    private boolean hasVisibleModal() {
+        for (Entry entry : layers.get(Plane.MODAL)) if (entry.layer.visible()) return true;
+        return false;
+    }
+
+    private Entry visibleCapture() {
+        if (captured != null && (!captured.layer.visible()
+                || (hasVisibleModal() && !layers.get(Plane.MODAL).contains(captured)))) captured = null;
+        return captured;
+    }
+
+    public boolean release(MouseButtonEvent event) {
+        Entry current = visibleCapture();
+        captured = null;
+        if (current != null) {
+            current.layer.release(event);
+            return true;
+        }
+        return dispatch(entry -> entry.layer.release(event));
+    }
+
+    public boolean drag(MouseButtonEvent event, double dx, double dy) {
+        Entry current = visibleCapture();
+        if (current != null) {
+            current.layer.drag(event, dx, dy);
+            return true;
+        }
+        return dispatch(entry -> entry.layer.drag(event, dx, dy));
+    }
+
+    public boolean scroll(double x, double y, double amount) {
+        return dispatch(entry -> {
+            if (entry.bounds == null) return entry.layer.scroll(x, y, amount);
+            if (!entry.bounds.get().contains(x, y)) return false;
+            entry.layer.scroll(x, y, amount);
+            return true;
+        });
+    }
+
+    public boolean key(KeyEvent event) { return dispatch(entry -> entry.layer.key(event)); }
+
+    private record WidgetLayer(AbstractWidget widget) implements Layer {
+        @Override public void draw(GuiGraphicsExtractor g, int x, int y, float delta) {
+            widget.extractRenderState(g, x, y, delta);
+        }
+        @Override public boolean visible() { return widget.visible; }
+        @Override public boolean click(MouseButtonEvent event, boolean doubleClick) { return widget.mouseClicked(event, doubleClick); }
+        @Override public boolean release(MouseButtonEvent event) { return widget.mouseReleased(event); }
+        @Override public boolean drag(MouseButtonEvent event, double dx, double dy) { return widget.mouseDragged(event, dx, dy); }
+        @Override public boolean scroll(double x, double y, double amount) { return widget.mouseScrolled(x, y, 0, amount); }
+        @Override public boolean key(KeyEvent event) { return widget.isFocused() && widget.keyPressed(event); }
+    }
+
+    private boolean dispatch(Predicate<Entry> input) {
+        for (int i = PLANES.length - 1; i >= 0; i--) {
+            Plane plane = PLANES[i];
+            for (Entry entry : layers.get(plane).reversed()) {
+                // modal layers consume input even when they do not handle it
+                if (entry.layer.visible() && (input.test(entry) || plane == Plane.MODAL)) return true;
+            }
+        }
+        return false;
+    }
+}

@@ -5,6 +5,9 @@ build/
 out/
 classes/
 
+# downloaded third-party mod jars (reference only, never shipped)
+libs/*.jar
+
 # eclipse
 
 *.launch
@@ -31,6 +34,9 @@ bin/
 # fabric
 
 run/
+logs/
+crash-reports/
+docs/
 
 # java
 
@@ -38,3 +44,10 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# os
+
+Thumbs.db
+
+# Local tests
+/src/**/test/
