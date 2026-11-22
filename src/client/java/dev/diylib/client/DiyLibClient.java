@@ -44,6 +44,7 @@ public final class DiyLibClient implements ClientModInitializer {
     }
 
     private static void registerDebugUi() {
+        PlitkiTest.registerShaderPreview();
         var shortcuts = List.of(new Shortcut(DiyKeyMappings.OPEN_MENU, DiyLibClient::openConsole),
                 new Shortcut(DiyKeyMappings.OPEN_DEBUG, PlitkiTest::toggleDebug));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -62,8 +63,8 @@ public final class DiyLibClient implements ClientModInitializer {
                     !modifiersDown() || allowShortcut(client, shortcuts, mapping -> mapping.matchesMouse(event)));
         });
 
-        Diy.log().info("Open the DIY console with Shift + Alt + {}",
-                DiyKeyMappings.OPEN_MENU.getTranslatedKeyMessage().getString());
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> Diy.log().info("Open the DIY console with Shift + Alt + {}",
+                DiyKeyMappings.OPEN_MENU.getTranslatedKeyMessage().getString()));
     }
 
     private static boolean allowShortcut(Minecraft client, List<Shortcut> shortcuts, Predicate<KeyMapping> matches) {

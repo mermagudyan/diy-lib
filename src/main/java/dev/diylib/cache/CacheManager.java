@@ -26,19 +26,25 @@ public final class CacheManager {
     }
 
     public synchronized <K, V> Cache<K, V> create(String name, int capacity, Duration ttl) {
-        String id = Guard.notBlank(name, "cache name");
-        if (caches.containsKey(id)) {
-            throw new DiyException(DiyErrorCode.ALREADY_REGISTERED, "Cache already exists: " + id);
-        }
-        Cache<K, V> cache = new LruCache<>(id, capacity, ttl);
-        caches.put(id, cache);
-        log.debug("Created cache {} (capacity={})", id, capacity);
-        return cache;
+        return register(new LruCache<K, V>(name, capacity, ttl));
     }
 
     public synchronized <K, V> Cache<K, V> create(String name, CacheBuilder builder) {
         Guard.notNull(builder, "builder");
         return create(name, builder.capacity(), builder.ttl());
+    }
+
+    public synchronized <K, V> AdaptiveCache<K, V> create(String name, AdaptiveCache.Builder<K, V> builder) {
+        return register(Objects.requireNonNull(builder, "builder").build(name));
+    }
+
+    private <T extends Cache<?, ?>> T register(T cache) {
+        String id = cache.name();
+        if (caches.putIfAbsent(id, cache) != null) {
+            throw new DiyException(DiyErrorCode.ALREADY_REGISTERED, "Cache already exists: " + id);
+        }
+        log.debug("Created cache {} (capacity={})", id, cache.capacity());
+        return cache;
     }
 
     @SuppressWarnings("unchecked")

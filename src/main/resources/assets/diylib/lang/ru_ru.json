@@ -31,6 +31,8 @@
   "ui.diylib.lab.debug.button.done": "Кнопка нажата",
   "ui.diylib.lab.debug.slider": "Ползунок",
   "ui.diylib.lab.debug.slider.sample": "Перетащите или нажмите стрелку",
+  "ui.diylib.lab.debug.shader": "Шейдер",
+  "ui.diylib.lab.debug.shader.sample": "Шейдер RenderPearl",
   "ui.diylib.lab.debug.tile": "Стопка плиток",
   "ui.diylib.lab.debug.tile.sample": "Четыре плитки от задней к передней",
   "ui.diylib.lab.tab.debug": "Отладка",

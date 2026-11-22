@@ -36,6 +36,12 @@ public final class DiyUiLayers {
         }
 
         public Area at(int x, int y) { return new Area(x, y, width, height); }
+
+        public Area intersection(Area other) {
+            int left = Math.max(x, other.x), top = Math.max(y, other.y);
+            return new Area(left, top, Math.max(0, Math.min(right(), other.right()) - left),
+                    Math.max(0, Math.min(bottom(), other.bottom()) - top));
+        }
     }
 
     @FunctionalInterface
@@ -64,6 +70,7 @@ public final class DiyUiLayers {
         private final RetargetableValue motion;
         private double currentPriority;
         private double targetPriority;
+        private Supplier<Area> viewport;
 
         private Group(DiyUiLayers owner, Plane plane, double priority, long order) {
             this.owner = owner;
@@ -74,6 +81,11 @@ public final class DiyUiLayers {
         }
 
         public double priority() { return targetPriority; }
+
+        public Group clipTo(Supplier<Area> viewport) {
+            this.viewport = viewport;
+            return this;
+        }
 
         public void setPriority(double priority) {
             currentPriority = targetPriority = finitePriority(priority);
@@ -121,6 +133,19 @@ public final class DiyUiLayers {
                 finitePriority(value - hover.lower());
             }
             return value;
+        }
+
+        private Area visibleBounds() {
+            var area = bounds == null ? null : bounds.get();
+            if (group == null || group.viewport == null) return area;
+            var viewport = group.viewport.get();
+            return area == null ? viewport : area.intersection(viewport);
+        }
+
+        private boolean visible() {
+            if (!layer.visible()) return false;
+            var area = visibleBounds();
+            return area == null || area.width() > 0 && area.height() > 0;
         }
 
         private double parentPriority() { return group == null ? priority : group.currentPriority; }
@@ -270,7 +295,7 @@ public final class DiyUiLayers {
             if (previous == null) return;
             for (Plane plane : PLANES) {
                 for (Entry entry : layers.get(plane)) {
-                    if (entry.layer == previous && previous.visible() && previous.widget.active
+                    if (entry.layer == previous && entry.visible() && previous.widget.active
                             && (plane == Plane.MODAL || !hasVisibleModal())) {
                         focusWidget(previous);
                         return;
@@ -307,7 +332,8 @@ public final class DiyUiLayers {
         final int pointerX = mouseX, pointerY = mouseY;
         Entry hovered = null;
         for (Entry entry : planeLayers.reversed()) {
-            if (entry.layer.visible() && entry.bounds != null && entry.bounds.get().contains(mouseX, mouseY)) {
+            var area = entry.visibleBounds();
+            if (entry.layer.visible() && area != null && area.contains(mouseX, mouseY)) {
                 hovered = entry;
                 break;
             }
@@ -319,11 +345,12 @@ public final class DiyUiLayers {
                 entry.hoverOffset.target(target, now);
             }
             if (!entry.layer.visible()) continue;
-            if (entry.bounds == null) {
+            Area area = entry.visibleBounds();
+            if (area == null) {
                 drawLayer(graphics, () -> entry.layer.draw(graphics, pointerX, pointerY, delta));
                 continue;
             }
-            Area area = entry.bounds.get();
+            if (area.width() == 0 || area.height() == 0) continue;
             if (entry.blur != null) DiyBlur.behind(graphics, area, entry.blur.getAsInt());
             if (entry.dim != null) entry.dim.target(hovered != null && entry != hovered ? entry.hoverDim : 0, now);
             boolean ownPointer = hovered == entry;
@@ -348,6 +375,22 @@ public final class DiyUiLayers {
         if (area.width() > 0 && area.height() > 0) drawLayer(graphics, () -> clip(graphics, area, draw));
     }
 
+    // keep the content in its final layout and move only the clip edges
+    public static Area revealFrom(Area bounds, Area origin, double progress) {
+        double fraction = Double.isNaN(progress) ? 0 : Math.clamp(progress, 0, 1);
+        if (fraction == 1) return bounds;
+        int left = revealEdge(origin.x(), bounds.x(), bounds.x(), bounds.right(), fraction);
+        int top = revealEdge(origin.y(), bounds.y(), bounds.y(), bounds.bottom(), fraction);
+        int right = revealEdge(origin.right(), bounds.right(), bounds.x(), bounds.right(), fraction);
+        int bottom = revealEdge(origin.bottom(), bounds.bottom(), bounds.y(), bounds.bottom(), fraction);
+        return new Area(left, top, right - left, bottom - top);
+    }
+
+    private static int revealEdge(int start, int end, int low, int high, double fraction) {
+        int clipped = Math.clamp(start, low, high);
+        return (int) Math.round(clipped + (end - (double) clipped) * fraction);
+    }
+
     public static Area verticalReveal(Area bounds, boolean upwards, double progress) {
         double fraction = Math.clamp(progress, 0, 1);
         int shown = (int) Math.floor(bounds.height() * fraction);
@@ -367,15 +410,16 @@ public final class DiyUiLayers {
     public boolean click(MouseButtonEvent event, boolean doubleClick) {
         captured = null;
         boolean handled = dispatch(entry -> {
-            if (entry.bounds != null && !entry.bounds.get().contains(event.x(), event.y())) return false;
+            var area = entry.visibleBounds();
+            if (area != null && !area.contains(event.x(), event.y())) return false;
             if (entry.layer.click(event, doubleClick)) {
                 if (registered(entry)) {
-                    if (entry.bounds != null) captured = entry;
+                    if (area != null) captured = entry;
                     focusWidget(entry.layer instanceof WidgetLayer widget ? widget : null);
                 }
                 return true;
             }
-            if (entry.bounds != null) {
+            if (area != null) {
                 focusWidget(null);
                 return true;
             }
@@ -398,12 +442,12 @@ public final class DiyUiLayers {
     }
 
     private boolean hasVisibleModal() {
-        for (Entry entry : layers.get(Plane.MODAL)) if (entry.layer.visible()) return true;
+        for (Entry entry : layers.get(Plane.MODAL)) if (entry.visible()) return true;
         return false;
     }
 
     private Entry visibleCapture() {
-        if (captured != null && (!captured.layer.visible()
+        if (captured != null && (!captured.visible()
                 || (hasVisibleModal() && !layers.get(Plane.MODAL).contains(captured)))) captured = null;
         return captured;
     }
@@ -429,8 +473,9 @@ public final class DiyUiLayers {
 
     public boolean scroll(double x, double y, double amount) {
         return dispatch(entry -> {
-            if (entry.bounds == null) return entry.layer.scroll(x, y, amount);
-            if (!entry.bounds.get().contains(x, y)) return false;
+            var area = entry.visibleBounds();
+            if (area == null) return entry.layer.scroll(x, y, amount);
+            if (!area.contains(x, y)) return false;
             entry.layer.scroll(x, y, amount);
             return true;
         });
@@ -455,7 +500,7 @@ public final class DiyUiLayers {
             Plane plane = PLANES[i];
             for (Entry entry : layers.get(plane).reversed()) {
                 // modal layers consume input even when they do not handle it
-                if (entry.layer.visible() && (input.test(entry) || plane == Plane.MODAL)) return true;
+                if (entry.visible() && (input.test(entry) || plane == Plane.MODAL)) return true;
             }
         }
         return false;

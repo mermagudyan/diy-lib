@@ -46,6 +46,9 @@ public class DiyDropdown extends AbstractWidget {
     private boolean bold;
     private boolean revealFocus;
     private boolean above;
+    private RetargetableValue indicatorDirection;
+    private int barDirection;
+    private int belowHint = -1;
 
     public DiyDropdown(int x, int y, int width, String title, List<String> options, int selected,
                        Font font, Consumer<Integer> onPick, Consumer<DiyDropdown> onOpen) {
@@ -143,8 +146,13 @@ public class DiyDropdown extends AbstractWidget {
     }
 
     @Override
+    public boolean isMouseOver(double x, double y) {
+        return super.isMouseOver(x, y) && (popupViewport == null || popupViewport.get().contains(x, y));
+    }
+
+    @Override
     public void onClick(MouseButtonEvent event, boolean doubleClick) {
-        toggle();
+        if (isMouseOver(event.x(), event.y())) toggle();
     }
 
     @Override
@@ -153,7 +161,8 @@ public class DiyDropdown extends AbstractWidget {
             close();
             return true;
         }
-        if (!active || !visible) {
+        if (!active || !visible || blocked()) {
+            if (open) close();
             return false;
         }
         if (event.isSelection()) {
@@ -181,8 +190,17 @@ public class DiyDropdown extends AbstractWidget {
         onPick.accept(index);
     }
 
+    private DiyUiLayers.Area anchorBounds() {
+        return new DiyUiLayers.Area(getX(), getY(), Math.max(0, getWidth()), Math.max(0, getHeight()));
+    }
+
+    private DiyUiLayers.Area visibleAnchor() {
+        var anchor = anchorBounds();
+        return popupViewport == null ? anchor : anchor.intersection(popupViewport.get());
+    }
+
     private DiyUiLayers.Area layoutPopup(int availableBelow) {
-        var anchor = new DiyUiLayers.Area(getX(), getY(), Math.max(0, getWidth()), Math.max(0, getHeight()));
+        var anchor = anchorBounds();
         var region = popupViewport == null
                 ? new DiyUiLayers.Area(anchor.x(), Math.min(6, anchor.y()), anchor.width(),
                         anchor.bottom() - Math.min(6, anchor.y()))
@@ -275,11 +293,28 @@ public class DiyDropdown extends AbstractWidget {
 
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        drawAnchor(graphics, false, openingProgress());
+        double progress = openingProgress();
+        if (!open && progress == 0) {
+            int below = popupViewport != null ? Integer.MAX_VALUE
+                    : belowHint >= 0 ? Math.min(belowHint, graphics.guiHeight() - getBottom())
+                    : graphics.guiHeight() - getBottom();
+            layoutPopup(below);
+        }
+        var anchor = visibleAnchor();
+        isHovered &= anchor.contains(mouseX, mouseY);
+        clipAnchor(graphics, anchor, false, progress);
     }
 
     private boolean blocked() {
-        return popupViewport != null && !options.isEmpty() && layoutPopup(Integer.MAX_VALUE).height() == 0;
+        if (popupViewport == null) return false;
+        var anchor = visibleAnchor();
+        return anchor.width() == 0 || anchor.height() == 0
+                || !options.isEmpty() && layoutPopup(Integer.MAX_VALUE).height() == 0;
+    }
+
+    private void clipAnchor(GuiGraphicsExtractor graphics, DiyUiLayers.Area anchor, boolean joined, double progress) {
+        if (popupViewport == null) drawAnchor(graphics, joined, progress);
+        else DiyUiLayers.clip(graphics, anchor, () -> drawAnchor(graphics, joined, progress));
     }
 
     private int border(Theme theme) {
@@ -294,27 +329,28 @@ public class DiyDropdown extends AbstractWidget {
         graphics.fill(x, y, right, bottom,
                 theme.color(highlighted ? ThemeTokens.SURFACE_HOVER : ThemeTokens.SURFACE_ALT).argb());
         if (!joined) {
-            if (active) drawOutline(graphics, y, getHeight(), border(theme));
+            if (active) drawOutline(graphics, anchorBounds(), border(theme));
             else DiyControlSkin.enchanted(graphics, x, y, getWidth(), getHeight());
         }
         int foreground = theme.color(active && !options.isEmpty() ? ThemeTokens.TEXT : ThemeTokens.TEXT_MUTED).argb();
         int baseline = y + (getHeight() - font.lineHeight) / 2;
         DiyMenuRows.drawLabel(graphics, font, label(summary()), x + 6, baseline, getWidth() - 23, foreground);
         if (getWidth() >= 16) {
-            drawIndicator(graphics, right - 9, y + getHeight() / 2, progress, foreground);
-        }
-    }
-
-    private static void drawIndicator(GuiGraphicsExtractor graphics, int x, int y, double progress, int color) {
-        for (int row = 0; row < 4; row++) {
-            int offset = (int) Math.round((3 - row) * (1 - progress) + 2 * progress);
-            int top = y - 2 + row;
-            graphics.fill(x - offset, top, x - offset + 1, top + 1, color);
-            if (offset > 0) graphics.fill(x + offset, top, x + offset + 1, top + 1, color);
+            long now = System.nanoTime();
+            int direction = above ? -1 : 1;
+            if (indicatorDirection == null) {
+                indicatorDirection = new RetargetableValue(direction, OPEN_NANOS);
+                barDirection = direction;
+            }
+            if (progress == 0) barDirection = direction;
+            indicatorDirection.target(direction, now);
+            DiyChevron.vertical(graphics, right - 9, y + getHeight() / 2,
+                    indicatorDirection.value(now), progress, barDirection, foreground);
         }
     }
 
     public void drawPopup(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int availableBelow, float alpha) {
+        belowHint = Math.max(0, availableBelow);
         if (isPopupVisible()) {
             graphics.nextStratum();
             drawInLayer(graphics, mouseX, mouseY, availableBelow, alpha);
@@ -334,21 +370,22 @@ public class DiyDropdown extends AbstractWidget {
         DiyUiLayers.clip(graphics, mask, () -> DiyRenderer.withTheme(theme, () -> rows.draw(graphics,
                 mouseInside ? mouseX : -1, mouseInside ? mouseY : -1, selected, focused,
                 this::drawOption, index -> true, alpha, mask)));
-        drawAnchor(graphics, true, progress);
+        var anchor = visibleAnchor();
+        clipAnchor(graphics, anchor, true, progress);
 
-        int top = Math.min(getY(), mask.y());
-        int bottom = Math.max(getBottom(), mask.y() + mask.height());
-        int outline = border(theme);
-        drawOutline(graphics, top, bottom - top, outline);
+        int top = Math.min(anchor.y(), mask.y());
+        int bottom = Math.max(anchor.bottom(), mask.bottom());
+        var frame = new DiyUiLayers.Area(anchor.x(), top, anchor.width(), bottom - top);
+        drawOutline(graphics, frame, border(theme));
         int edge = above ? top : bottom - 1;
         int leading = theme.color(ThemeTokens.BORDER_STRONG).mix(theme.color(ThemeTokens.TEXT),
                 .36 * (1 - progress)).argb();
-        if (this.outline == null) graphics.fill(getX() + 1, edge, getRight() - 1, edge + 1, leading);
+        if (outline == null && frame.width() > 2) graphics.fill(frame.x() + 1, edge, frame.right() - 1, edge + 1, leading);
     }
 
-    private void drawOutline(GuiGraphicsExtractor graphics, int top, int height, int fallback) {
-        if (outline != null) outline.draw(graphics, getX(), top, getWidth(), height);
-        else graphics.outline(getX(), top, getWidth(), height, fallback);
+    private void drawOutline(GuiGraphicsExtractor graphics, DiyUiLayers.Area area, int fallback) {
+        if (outline != null) outline.draw(graphics, area.x(), area.y(), area.width(), area.height());
+        else graphics.outline(area.x(), area.y(), area.width(), area.height(), fallback);
     }
 
     private void drawOption(GuiGraphicsExtractor graphics, int index, int x, int y, int width, int color) {

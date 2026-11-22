@@ -2,6 +2,8 @@ package dev.diylib.client.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.diylib.client.DiyClientState;
+import dev.diylib.client.render.DiyShaderPass;
+import dev.diylib.client.render.DiyShaders;
 import net.minecraft.client.Minecraft;
 import dev.diylib.theme.ThemeTokens;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -32,7 +34,10 @@ public final class PlitkiTest extends DiyScreen {
             "block/lily_pad", "block/jungle_sapling", "item/brick", "item/cod"
     ).stream().map(name -> Identifier.withDefaultNamespace("textures/" + name + ".png")).toList();
 
+    private static DiyShaders.Program shaderPreview;
+
     private final Screen parent;
+    private final List<DiyShaderPass> shaderPasses = new ArrayList<>();
     private final boolean previousDebug;
     private final DiyUiLayers layers = new DiyUiLayers();
     private final List<Sample> samples = new ArrayList<>();
@@ -53,6 +58,11 @@ public final class PlitkiTest extends DiyScreen {
         }
     }
 
+    public static void registerShaderPreview() {
+        shaderPreview = DiyShaders.register(Identifier.fromNamespaceAndPath("diylib", "preview"),
+                Identifier.fromNamespaceAndPath("diylib", "core/preview"), false);
+    }
+
     public static void toggleDebug(Minecraft client) {
         Screen current = client.gui.screen();
         if (current instanceof DiyUiPriorityScreen priority) {
@@ -67,6 +77,7 @@ public final class PlitkiTest extends DiyScreen {
     @Override
     protected void init() {
         DiyClientState.setDebug(true);
+        closeShaderPasses();
         layers.clear();
         dropdowns.clear();
         contextTiles.clear();
@@ -120,7 +131,31 @@ public final class PlitkiTest extends DiyScreen {
                                 Component.translatable(value ? "options.on" : "options.off"));
                     }));
             case TILE -> addStack(x, y, buttonWidth);
+            case SHADER -> addShader(x, y, buttonWidth);
         }
+    }
+
+    private void addShader(int x, int y, int width) {
+        if (shaderPreview == null) return;
+        var pass = shaderPreview.open(new DiyShaderPass.Options(1, 32_768, 30,
+                com.mojang.renderpearl.api.textures.FilterMode.LINEAR));
+        shaderPasses.add(pass);
+        long start = System.nanoTime();
+        layers.add(DiyUiLayers.Plane.TILE, 0, (graphics, mouseX, mouseY, delta) -> {
+            float seconds = (System.nanoTime() - start) * 1e-9f;
+            var values = new DiyShaderPass.Uniforms(seconds, .97f, .77f, .57f, 0);
+            int scale = Minecraft.getInstance().getWindow().getGuiScale();
+            if (pass.render(width * scale, 18 * scale, values)) {
+                pass.draw(graphics, x, y, width, 18);
+            } else {
+                graphics.fill(x, y, x + width, y + 18, color(ThemeTokens.SURFACE));
+            }
+        });
+    }
+
+    private void closeShaderPasses() {
+        shaderPasses.forEach(DiyShaderPass::close);
+        shaderPasses.clear();
     }
 
     private void addToolbar(int x, int w) {
@@ -438,6 +473,7 @@ public final class PlitkiTest extends DiyScreen {
     @Override
     public void removed() {
         DiyClientState.setDebug(previousDebug);
+        closeShaderPasses();
         super.removed();
     }
 
@@ -450,7 +486,8 @@ public final class PlitkiTest extends DiyScreen {
         STEPPED("debug.stepped", "debug.slider.sample"),
         RANGE("debug.range", "debug.range.sample"),
         TOGGLE("debug.toggle", "debug.toggle"),
-        TILE("debug.tile", "debug.tile.sample");
+        TILE("debug.tile", "debug.tile.sample"),
+        SHADER("debug.shader", "debug.shader.sample");
 
         private final String title;
         private final String description;

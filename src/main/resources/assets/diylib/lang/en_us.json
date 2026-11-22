@@ -31,6 +31,8 @@
   "ui.diylib.lab.debug.button.done": "Button pressed",
   "ui.diylib.lab.debug.slider": "Slider",
   "ui.diylib.lab.debug.slider.sample": "Drag or use the arrow keys",
+  "ui.diylib.lab.debug.shader": "Shader",
+  "ui.diylib.lab.debug.shader.sample": "RenderPearl shader",
   "ui.diylib.lab.debug.tile": "Tile stack",
   "ui.diylib.lab.debug.tile.sample": "Four tiles drawn back to front",
   "ui.diylib.lab.tab.debug": "Debug",

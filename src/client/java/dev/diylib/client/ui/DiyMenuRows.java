@@ -163,11 +163,10 @@ final class DiyMenuRows {
     }
 
     private int thumbHeight() {
-        int content = count * rowHeight;
-        return content == 0 ? height : Math.min(height, Math.max(8, (int) ((long) height * height / content)));
+        return dev.diylib.api.Scrollbar.thumbHeight(height, count * rowHeight, 8);
     }
 
     private int thumbTop() {
-        return y + (maxScroll() == 0 ? 0 : (int) ((long) scroll * (height - thumbHeight()) / maxScroll()));
+        return y + dev.diylib.api.Scrollbar.thumbOffset(height, count * rowHeight, 8, scroll);
     }
 }

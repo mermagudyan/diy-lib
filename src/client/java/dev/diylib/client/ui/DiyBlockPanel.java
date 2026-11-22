@@ -1,5 +1,8 @@
 package dev.diylib.client.ui;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -43,30 +46,38 @@ public enum DiyBlockPanel {
     }
 
     public void draw(GuiGraphicsExtractor g, int x, int y, int width, int height, long seed) {
-        DiyUiLayers.clip(g, new DiyUiLayers.Area(x, y, Math.max(0, width), Math.max(0, height)), () -> {
-            long now = System.currentTimeMillis();
-            int frame = (int) ((now / 5000) % PRISMARINE_FRAMES.length);
-            float progress = (now % 5000) / 5000f;
-            for (int dy = 0; dy < height; dy += 16) {
-                for (int dx = 0; dx < width; dx += 16) {
-                    if (this == PRISMARINE) {
-                        g.blit(RenderPipelines.GUI_TEXTURED,
-                                texture, x + dx, y + dy, 0, 16 * PRISMARINE_FRAMES[frame], 16, 16, 16, 64);
-                        int next = PRISMARINE_FRAMES[(frame + 1) % PRISMARINE_FRAMES.length];
-                        g.blit(RenderPipelines.GUI_TEXTURED,
-                                texture, x + dx, y + dy, 0, 16 * next, 16, 16, 16, 64,
-                                (Math.round(255 * progress) << 24) | 0xFFFFFF);
-                    } else {
-                        long hash = seed + dx * 37799L + dy * 74197L;
-                        hash = (hash ^ hash >>> 16) * 0x45d9f3bL;
-                        Identifier tile = ores.length > 0 && Math.floorMod(hash, 47) == 0
-                                ? ores[Math.floorMod(hash >>> 16, ores.length)] : texture;
-                        g.blit(RenderPipelines.GUI_TEXTURED,
-                                tile, x + dx, y + dy, 0, 0, 16, 16, 16, 16);
-                    }
-                }
+        if (width <= 0 || height <= 0) return;
+        var area = new DiyUiLayers.Area(x, y, width, height);
+        if (this == PRISMARINE) {
+            DiyUiLayers.clip(g, area, () -> drawPrismarine(g, area));
+            return;
+        }
+
+        var block = Minecraft.getInstance().getTextureManager().getTexture(texture);
+        var sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
+        g.blit(block.getTextureView(), sampler, x, y, area.right(), area.bottom(), 0, width / 16f, 0, height / 16f);
+        if (ores.length == 0) return;
+
+        DiyUiLayers.clip(g, area, () -> {
+            for (int dy = 0; dy < height; dy += 16) for (int dx = 0; dx < width; dx += 16) {
+                long hash = seed + dx * 37799L + dy * 74197L;
+                hash = (hash ^ hash >>> 16) * 0x45d9f3bL;
+                if (Math.floorMod(hash, 47) != 0) continue;
+                Identifier ore = ores[Math.floorMod(hash >>> 16, ores.length)];
+                g.blit(RenderPipelines.GUI_TEXTURED, ore, x + dx, y + dy, 0, 0, 16, 16, 16, 16);
             }
         });
+    }
+
+    private void drawPrismarine(GuiGraphicsExtractor graphics, DiyUiLayers.Area area) {
+        long now = System.currentTimeMillis();
+        int frame = (int) ((now / 5000) % PRISMARINE_FRAMES.length);
+        int next = PRISMARINE_FRAMES[(frame + 1) % PRISMARINE_FRAMES.length];
+        int tint = (Math.round(255 * (now % 5000) / 5000f) << 24) | 0xFFFFFF;
+        for (int y = area.y(); y < area.bottom(); y += 16) for (int x = area.x(); x < area.right(); x += 16) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 16 * PRISMARINE_FRAMES[frame], 16, 16, 16, 64);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 16 * next, 16, 16, 16, 64, tint);
+        }
     }
 
     public DiyModal.Panel modal(int first, int last, java.util.function.IntSupplier overlay) {
