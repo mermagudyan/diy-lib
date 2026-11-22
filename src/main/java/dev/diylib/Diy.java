@@ -17,6 +17,7 @@ import dev.diylib.core.scope.ScopeManager;
 import dev.diylib.core.service.ServiceRegistry;
 import dev.diylib.profiler.Profiler;
 import dev.diylib.query.QueryEngine;
+import dev.diylib.tasks.SynchronBondage;
 import dev.diylib.tasks.TaskScheduler;
 import dev.diylib.theme.ThemeManager;
 
@@ -93,6 +94,10 @@ public final class Diy {
 
     public static TaskScheduler tasks() {
         return runtime().tasks();
+    }
+
+    public static SynchronBondage synchronBondage() {
+        return tasks().synchronBondage();
     }
 
     public static CacheManager caches() {

@@ -6,10 +6,12 @@ import dev.diylib.core.metrics.MetricsRegistry;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class TaskScheduler implements AutoCloseable {
@@ -17,13 +19,16 @@ public final class TaskScheduler implements AutoCloseable {
             Comparator.comparingLong((ScheduledTask task) -> task.runAtTick)
                     .thenComparingInt(task -> task.priority.ordinal())
                     .thenComparingLong(task -> task.sequence));
+    private final HashSet<ScheduledTask> inFlight = new HashSet<>();
     private final DiyLog log;
     private final MetricsRegistry metrics;
     private final BackgroundWork background = BackgroundWork.defaults();
+    private final SynchronBondage synchronBondage = new SynchronBondage(background);
     private final AtomicInteger asyncPending = new AtomicInteger();
     private long currentTick;
     private long nextId;
     private long sequence;
+    private boolean stopped;
 
     public TaskScheduler(DiyLog log, MetricsRegistry metrics) {
         this.log = Objects.requireNonNull(log, "log");
@@ -31,6 +36,10 @@ public final class TaskScheduler implements AutoCloseable {
         metrics.gauge("tasks.pending", this::pendingCount);
         metrics.gauge("tasks.current_tick", this::currentTick);
         metrics.gauge("tasks.async_pending", this::activeAsyncCount);
+        metrics.gauge("synchron_bondage.cpu_pending", () -> background.pending(BackgroundWork.Lane.CPU));
+        metrics.gauge("synchron_bondage.cpu_active", () -> background.active(BackgroundWork.Lane.CPU));
+        metrics.gauge("synchron_bondage.io_pending", () -> background.pending(BackgroundWork.Lane.IO));
+        metrics.gauge("synchron_bondage.io_active", () -> background.active(BackgroundWork.Lane.IO));
         metrics.counter("tasks.scheduled");
         metrics.counter("tasks.completed");
         metrics.counter("tasks.failed");
@@ -80,6 +89,7 @@ public final class TaskScheduler implements AutoCloseable {
 
     private synchronized TaskHandle enqueue(String name, int delayTicks, int intervalTicks,
                                             TaskPriority priority, Runnable action) {
+        if (stopped) throw new RejectedExecutionException("DIY task scheduler is stopped");
         Guard.notBlank(name, "task name");
         Guard.notNull(priority, "priority");
         Guard.notNull(action, "action");
@@ -100,17 +110,25 @@ public final class TaskScheduler implements AutoCloseable {
     public void tick() {
         List<ScheduledTask> due = new ArrayList<>();
         synchronized (this) {
+            if (stopped) return;
             currentTick++;
             while (!queue.isEmpty() && queue.peek().runAtTick <= currentTick) {
                 ScheduledTask task = queue.poll();
                 if (task.state == TaskState.SCHEDULED) {
-                    task.state = TaskState.RUNNING;
+                    inFlight.add(task);
                     due.add(task);
                 }
             }
         }
         // run user callbacks outside the scheduler lock
         for (ScheduledTask task : due) {
+            synchronized (this) {
+                if (task.state == TaskState.CANCELLED) {
+                    inFlight.remove(task);
+                    continue;
+                }
+                task.state = TaskState.RUNNING;
+            }
             execute(task);
         }
     }
@@ -129,6 +147,7 @@ public final class TaskScheduler implements AutoCloseable {
         }
 
         synchronized (this) {
+            inFlight.remove(task);
             // a cancellation during the callback must prevent rescheduling
             if (task.state == TaskState.CANCELLED) {
                 return;
@@ -158,6 +177,8 @@ public final class TaskScheduler implements AutoCloseable {
     }
 
     public BackgroundWork background() { return background; }
+
+    public SynchronBondage synchronBondage() { return synchronBondage; }
 
     public int activeAsyncCount() {
         return asyncPending.get();
@@ -190,11 +211,12 @@ public final class TaskScheduler implements AutoCloseable {
     }
 
     public synchronized void cancelAll() {
-        for (ScheduledTask task : new ArrayList<>(queue)) {
+        for (ScheduledTask task : queue) {
             task.state = TaskState.CANCELLED;
             metrics.counter("tasks.cancelled").increment();
         }
         queue.clear();
+        for (ScheduledTask task : inFlight) task.cancel();
     }
 
     @Override
@@ -203,7 +225,11 @@ public final class TaskScheduler implements AutoCloseable {
     }
 
     public void shutdown() {
-        cancelAll();
+        synchronized (this) {
+            if (stopped) return;
+            stopped = true;
+            cancelAll();
+        }
         background.close();
         log.debug("Task scheduler stopped");
     }

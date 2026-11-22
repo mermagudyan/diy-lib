@@ -4,7 +4,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
-import net.minecraft.client.renderer.rendertype.TextureTransform;
+import dev.diylib.client.DiyClientPlatform;
 import net.minecraft.client.resources.model.sprite.SpriteId;
 
 record DiyItemGlint(float texelsX, float texelsY, float angle, float u, float v) {
@@ -13,7 +13,7 @@ record DiyItemGlint(float texelsX, float texelsY, float angle, float u, float v)
     private static final SpriteId SPRITE = Sheets.ITEMS_MAPPER.defaultNamespaceApply("diamond_sword");
 
     static DiyItemGlint sample(GuiGraphicsExtractor graphics) {
-        var matrix = TextureTransform.GLINT_TEXTURING.createMatrix();
+        var matrix = DiyClientPlatform.glintMatrix();
         var sprite = graphics.getSprite(SPRITE);
         float scale = (float) Math.hypot(matrix.m00(), matrix.m01()) * UV_UNITS / ITEM_PIXELS;
         float u = (matrix.m00() * sprite.getU0() + matrix.m10() * sprite.getV0() + matrix.m30()) * UV_UNITS;

@@ -7,8 +7,12 @@
 	"authors": [
 		"mermagudyan"
 	],
-	"contact": {},
-	"license": "MIT",
+	"contact": {
+		"homepage": "https://github.com/mermagudyan/diy-lib",
+		"sources": "https://github.com/mermagudyan/diy-lib",
+		"issues": "https://github.com/mermagudyan/diy-lib/issues"
+	},
+	"license": "MPL-2.0",
 	"icon": "assets/diylib/icon.png",
 	"environment": "*",
 	"entrypoints": {
@@ -19,10 +23,9 @@
 			"dev.diylib.client.DiyLibClient"
 		]
 	},
-	"mixins": [{ "config": "diylib.client.mixins.json", "environment": "client" }],
 	"depends": {
 		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.3",
+		"minecraft": ">=26.1 <26.3",
 		"java": ">=25",
 		"fabric-api": "*"
 	},

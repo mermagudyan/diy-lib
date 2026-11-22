@@ -11,11 +11,11 @@ public final class DiyKeyMappings {
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("diylib", "main"));
 
     public static final KeyMapping OPEN_MENU = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.diylib.open_ui", InputConstants.Type.KEYBOARD,
+            new KeyMapping("key.diylib.open_ui", InputConstants.Type.KEYSYM,
                     InputConstants.KEY_RBRACKET, CATEGORY));
 
     public static final KeyMapping OPEN_DEBUG = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.diylib.open_debug", InputConstants.Type.KEYBOARD,
+            new KeyMapping("key.diylib.open_debug", InputConstants.Type.KEYSYM,
                     InputConstants.KEY_L, CATEGORY));
 
     private DiyKeyMappings() {

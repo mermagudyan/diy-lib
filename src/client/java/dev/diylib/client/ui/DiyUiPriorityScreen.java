@@ -3,7 +3,7 @@ package dev.diylib.client.ui;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.diylib.client.DiyClientState;
 import dev.diylib.theme.Theme;
-import net.minecraft.client.gui.components.tabs.MenuTabBar;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -22,8 +22,7 @@ final class DiyUiPriorityScreen extends DiyScreen {
     private final List<Preview> tiles = new ArrayList<>();
     private DiyUiLayers.Area workspace;
     private Preview selected;
-    private MenuTabBar tabs;
-    private Button blurControl;
+    private TabNavigationBar tabs;
     private Component status = label("drag");
 
     DiyUiPriorityScreen(PlitkiTest parent) {
@@ -51,19 +50,12 @@ final class DiyUiPriorityScreen extends DiyScreen {
         for (Preview tile : tiles) {
             tile.group = layers.group(DiyUiLayers.Plane.TILE, tile.priority);
             layers.add(tile.group, -10, () -> tile.area, .27, null, tile);
-            layers.setBlur(DiyUiLayers.Plane.TILE, tile, () -> tile.blur);
             if (tile.number == 3) tile.addButtons();
         }
         tabs = addRenderableWidget(DiyTestTabs.create(width, true, this::addRenderableWidget, this::removeWidget, this::onClose));
         int buttonY = height - 26;
         addRenderableWidget(PlitkiTest.button(12, buttonY, 63, 20, label("down").getString(), () -> changePriority(-1)));
         addRenderableWidget(PlitkiTest.button(80, buttonY, 63, 20, label("up").getString(), () -> changePriority(1)));
-        blurControl = width < 310 ? null
-                : addRenderableWidget(PlitkiTest.button(148, buttonY, 80, 20, label("blur", selected.blur).getString(),
-                        () -> {
-                            selected.blur = (selected.blur + 2) % (DiyBlur.MAX_RADIUS + 2);
-                            blurControl.setMessage(label("blur", selected.blur));
-                        }));
         addRenderableWidget(PlitkiTest.button(width - 76, buttonY, 64, 20, label("back").getString(), this::onClose));
     }
 
@@ -156,7 +148,6 @@ final class DiyUiPriorityScreen extends DiyScreen {
         private final Item item;
         private DiyUiLayers.Area area;
         private int priority;
-        private int blur;
         private DiyUiLayers.Group group;
         private DiyWidgetGroup buttons;
         private Button firstButton, secondButton;
@@ -168,11 +159,6 @@ final class DiyUiPriorityScreen extends DiyScreen {
             this.item = item;
             this.area = area;
             this.priority = priority;
-            blur = switch (number) {
-                case 1 -> 2;
-                case 3 -> 8;
-                default -> 0;
-            };
         }
 
         private void addButtons() {
@@ -199,7 +185,7 @@ final class DiyUiPriorityScreen extends DiyScreen {
         public void draw(GuiGraphicsExtractor g, int mx, int my, float delta) {
             Theme theme = DiyRenderer.theme();
             DiyRenderer.tile(g, area.x(), area.y(), area.width(), area.height(),
-                    theme.color(dev.diylib.theme.ThemeTokens.SURFACE).withAlpha(blur > 0 ? .68 : 1).argb(),
+                    theme.color(dev.diylib.theme.ThemeTokens.SURFACE).argb(),
                     DiyOutline.solid(selected == this ? 0xFFAAAAAA : 0xFF666666));
             DiyMenuRows.drawLabel(g, font, label("tile", number, priority), area.x() + 6,
                     area.y() + 5, area.width() - 12, 0xFFF0F0F0);
@@ -215,7 +201,6 @@ final class DiyUiPriorityScreen extends DiyScreen {
         public boolean click(MouseButtonEvent event, boolean doubleClick) {
             if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
             selected = this;
-            if (blurControl != null) blurControl.setMessage(label("blur", blur));
             status = label("drag");
             resizing = event.x() >= area.right() - 10 && event.y() >= area.bottom() - 10;
             grabX = event.x() - (resizing ? area.right() : area.x());

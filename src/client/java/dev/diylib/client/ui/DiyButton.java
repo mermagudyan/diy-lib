@@ -55,6 +55,7 @@ public final class DiyButton extends AbstractWidget {
         int textX = getX() + (getWidth() - font.width(label)) / 2;
         int textY = getY() + (getHeight() - font.lineHeight) / 2 + 1;
         graphics.text(font, label, textX, textY, foreground, false);
+        handleCursor(graphics);
     }
 
     @Override

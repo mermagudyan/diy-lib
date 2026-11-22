@@ -1,27 +1,30 @@
 package dev.diylib.tasks;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Objects;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 public final class BackgroundWork implements AutoCloseable {
     public enum Lane { CPU, IO }
 
-    private final ThreadPoolExecutor cpu;
-    private final ThreadPoolExecutor io;
+    private final Pool cpu;
+    private final Pool io;
 
     public BackgroundWork(int cpuThreads, int ioThreads, int queueCapacity) {
         if (cpuThreads < 1 || ioThreads < 1 || queueCapacity < 1) {
             throw new IllegalArgumentException("Worker counts and queue capacity must be positive");
         }
-        cpu = pool("DIYLib-CPU-", cpuThreads, queueCapacity);
-        io = pool("DIYLib-IO-", ioThreads, queueCapacity);
+        cpu = new Pool("DIYLib-CPU-", cpuThreads, queueCapacity);
+        io = new Pool("DIYLib-IO-", ioThreads, queueCapacity);
     }
 
     public static BackgroundWork defaults() {
@@ -29,44 +32,20 @@ public final class BackgroundWork implements AutoCloseable {
         return new BackgroundWork(Math.clamp((available - 2) / 2, 1, 4), 2, 128);
     }
 
-    private static ThreadPoolExecutor pool(String name, int size, int queueCapacity) {
-        var threads = Thread.ofPlatform().daemon().priority(Thread.MIN_PRIORITY).name(name, 0).factory();
-        var pool = new ThreadPoolExecutor(size, size, 15, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(queueCapacity), threads);
-        pool.allowCoreThreadTimeOut(true);
-        return pool;
-    }
-
-    public synchronized void setParallelism(Lane lane, int threads) {
+    public void setParallelism(Lane lane, int threads) {
         if (threads < 1) throw new IllegalArgumentException("Worker count must be positive");
-        var pool = pool(lane);
-        // keep the core pool size within the maximum during resizing
-        if (threads > pool.getMaximumPoolSize()) {
-            pool.setMaximumPoolSize(threads);
-            pool.setCorePoolSize(threads);
-        } else {
-            pool.setCorePoolSize(threads);
-            pool.setMaximumPoolSize(threads);
-        }
+        pool(lane).resize(threads);
     }
 
-    public int pending(Lane lane) { return pool(lane).getQueue().size(); }
+    public int pending(Lane lane) { return pool(lane).pending(); }
 
-    public int active(Lane lane) { return pool(lane).getActiveCount(); }
+    public int active(Lane lane) { return pool(lane).active(); }
+
+    int cpuDemand() { return cpu.demand(); }
 
     public <T> CompletableFuture<T> submit(Lane lane, Supplier<T> action) {
-        var executor = pool(lane);
-        var task = new Job<>(Objects.requireNonNull(action));
-        // cancelled jobs free their queue slots before they start
-        task.result.whenComplete((value, error) -> {
-            if (task.result.isCancelled()) executor.remove(task);
-        });
-        try {
-            executor.execute(task);
-        } catch (RejectedExecutionException error) {
-            task.result.completeExceptionally(error);
-        }
-        return task.result;
+        Objects.requireNonNull(action);
+        return submit(null, lane, 1, ignored -> action.get());
     }
 
     public CompletableFuture<Void> run(Lane lane, Runnable action) {
@@ -77,7 +56,12 @@ public final class BackgroundWork implements AutoCloseable {
         });
     }
 
-    private ThreadPoolExecutor pool(Lane lane) {
+    <T> CompletableFuture<T> submit(String owner, Lane lane, int workers, IntFunction<T> action) {
+        if (workers < 1) throw new IllegalArgumentException("Worker count must be positive");
+        return pool(lane).submit(new Job<>(owner, workers, Objects.requireNonNull(action)));
+    }
+
+    private Pool pool(Lane lane) {
         return switch (lane) {
             case CPU -> cpu;
             case IO -> io;
@@ -86,24 +70,137 @@ public final class BackgroundWork implements AutoCloseable {
 
     @Override
     public void close() {
-        List<Runnable> queued = new ArrayList<>(cpu.shutdownNow());
-        queued.addAll(io.shutdownNow());
-        for (Runnable task : queued) {
-            ((Job<?>) task).result.cancel(false);
+        cpu.close();
+        io.close();
+    }
+
+    private static final class Pool {
+        private final ThreadPoolExecutor executor;
+        private final int queueCapacity;
+        private final LinkedHashMap<String, ArrayDeque<Job<?>>> waiting = new LinkedHashMap<>();
+        private final HashSet<Job<?>> running = new HashSet<>();
+        private int capacity;
+        private int pending;
+        private int leased;
+        private boolean closed;
+        private String lastOwner;
+
+        private Pool(String name, int threads, int queueCapacity) {
+            this.capacity = threads;
+            this.queueCapacity = queueCapacity;
+            var factory = Thread.ofPlatform().daemon().priority(Thread.MIN_PRIORITY).name(name, 0).factory();
+            executor = new ThreadPoolExecutor(threads, threads, 15, TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(), factory);
+            executor.allowCoreThreadTimeOut(true);
+        }
+
+        private synchronized <T> CompletableFuture<T> submit(Job<T> job) {
+            var lane = waiting.get(job.owner);
+            int ownerLimit = Math.max(1, job.owner == null ? queueCapacity - 1 : queueCapacity / 2);
+            if (closed || pending >= queueCapacity || lane != null && lane.size() >= ownerLimit) {
+                return CompletableFuture.failedFuture(new RejectedExecutionException("DIY background queue unavailable"));
+            }
+            waiting.computeIfAbsent(job.owner, ignored -> new ArrayDeque<>()).addLast(job);
+            pending++;
+            job.result.whenComplete((result, error) -> {
+                if (job.result.isCancelled()) remove(job);
+            });
+            dispatch();
+            return job.result;
+        }
+
+        private synchronized void remove(Job<?> job) {
+            var lane = waiting.get(job.owner);
+            if (lane != null && lane.remove(job)) {
+                pending--;
+                if (lane.isEmpty()) waiting.remove(job.owner);
+            }
+        }
+
+        // revisit busy owners after peers and keep capacity for peers already waiting
+        private void dispatch() {
+            while (!closed && !waiting.isEmpty() && leased < capacity) {
+                var entry = waiting.pollFirstEntry();
+                if (!waiting.isEmpty() && Objects.equals(entry.getKey(), lastOwner)) {
+                    waiting.put(entry.getKey(), entry.getValue());
+                    entry = waiting.pollFirstEntry();
+                }
+                var lane = entry.getValue();
+                var job = lane.removeFirst();
+                int room = capacity - leased;
+                int workers = Math.min(job.workers, waiting.isEmpty() ? room : 1);
+                if (!lane.isEmpty()) waiting.put(job.owner, lane);
+                pending--;
+                if (job.result.isCancelled()) continue;
+                lastOwner = job.owner;
+                leased += workers;
+                running.add(job);
+                executor.execute(() -> {
+                    try {
+                        job.run(workers);
+                    } finally {
+                        release(job, workers);
+                    }
+                });
+            }
+        }
+
+        private synchronized void release(Job<?> job, int workers) {
+            running.remove(job);
+            leased -= workers;
+            dispatch();
+        }
+
+        private synchronized void resize(int threads) {
+            if (threads > capacity) {
+                executor.setMaximumPoolSize(threads);
+                executor.setCorePoolSize(threads);
+            } else {
+                executor.setCorePoolSize(threads);
+                executor.setMaximumPoolSize(threads);
+            }
+            capacity = threads;
+            dispatch();
+        }
+
+        private synchronized int pending() { return pending; }
+
+        private synchronized int active() { return running.size(); }
+
+        private synchronized int demand() { return leased + Math.min(pending, Math.max(0, capacity - leased)); }
+
+        private void close() {
+            ArrayList<Job<?>> cancelled;
+            synchronized (this) {
+                if (closed) return;
+                closed = true;
+                cancelled = new ArrayList<>(running);
+                waiting.values().forEach(cancelled::addAll);
+                waiting.clear();
+                pending = 0;
+                running.clear();
+            }
+            for (var job : cancelled) job.result.cancel(false);
+            executor.shutdownNow();
         }
     }
 
-    private static final class Job<T> implements Runnable {
-        private final Supplier<T> action;
+    private static final class Job<T> {
+        private final String owner;
+        private final int workers;
+        private final IntFunction<T> action;
         private final CompletableFuture<T> result = new CompletableFuture<>();
 
-        private Job(Supplier<T> action) { this.action = action; }
+        private Job(String owner, int workers, IntFunction<T> action) {
+            this.owner = owner;
+            this.workers = workers;
+            this.action = action;
+        }
 
-        @Override
-        public void run() {
+        private void run(int granted) {
             if (result.isDone()) return;
             try {
-                result.complete(action.get());
+                result.complete(action.apply(granted));
             } catch (RuntimeException | Error failure) {
                 result.completeExceptionally(failure);
                 if (failure instanceof VirtualMachineError fatal) throw fatal;

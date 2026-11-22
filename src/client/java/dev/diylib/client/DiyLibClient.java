@@ -59,11 +59,11 @@ public final class DiyLibClient implements ClientModInitializer {
                     !event.hasAltDown() || !event.hasShiftDown()
                             || allowShortcut(client, shortcuts, mapping -> mapping.matches(event)));
             ScreenMouseEvents.allowMouseClick(screen).register((current, event) ->
-                    !modifiersDown() || allowShortcut(client, shortcuts, mapping -> mapping.matchesMouse(event)));
+                    !modifiersDown(client) || allowShortcut(client, shortcuts, mapping -> mapping.matchesMouse(event)));
         });
 
-        Diy.log().info("Open the DIY console with Shift + Alt + {}",
-                DiyKeyMappings.OPEN_MENU.getTranslatedKeyMessage().getString());
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> Diy.log().info("Open the DIY console with Shift + Alt + {}",
+                DiyKeyMappings.OPEN_MENU.getTranslatedKeyMessage().getString()));
     }
 
     private static boolean allowShortcut(Minecraft client, List<Shortcut> shortcuts, Predicate<KeyMapping> matches) {
@@ -76,11 +76,11 @@ public final class DiyLibClient implements ClientModInitializer {
         return true;
     }
 
-    private static boolean modifiersDown() {
-        return (InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
-                || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT))
-                && (InputConstants.isKeyDown(InputConstants.KEY_LALT)
-                || InputConstants.isKeyDown(InputConstants.KEY_RALT));
+    private static boolean modifiersDown(Minecraft client) {
+        return (InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_RSHIFT))
+                && (InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_LALT)
+                || InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_RALT));
     }
 
     private static void openConsole(Minecraft client) {
@@ -109,10 +109,10 @@ public final class DiyLibClient implements ClientModInitializer {
 
         private void tick(Minecraft client) {
             var key = KeyMappingHelper.getBoundKeyOf(mapping);
-            boolean buttonDown = !mapping.isUnbound() && (key.getType() == InputConstants.Type.KEYBOARD
-                    ? InputConstants.isKeyDown(key.getValue()) : mapping.isDown());
-            if (client.isWindowActive() && buttonDown && modifiersDown()
-                    && !(client.gui.screen() instanceof KeyBindsScreen)) {
+            boolean buttonDown = !mapping.isUnbound() && (key.getType() == InputConstants.Type.KEYSYM
+                    ? InputConstants.isKeyDown(client.getWindow(), key.getValue()) : mapping.isDown());
+            if (client.isWindowActive() && buttonDown && modifiersDown(client)
+                    && !(DiyClientPlatform.screen(client) instanceof KeyBindsScreen)) {
                 press(client);
             } else {
                 held = false;

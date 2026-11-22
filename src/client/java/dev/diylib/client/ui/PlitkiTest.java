@@ -2,11 +2,12 @@ package dev.diylib.client.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.diylib.client.DiyClientState;
+import dev.diylib.client.DiyClientPlatform;
 import net.minecraft.client.Minecraft;
 import dev.diylib.theme.ThemeTokens;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.tabs.MenuTabBar;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.KeyEvent;
@@ -41,7 +42,7 @@ public final class PlitkiTest extends DiyScreen {
     private DiyContextMenu context;
     private DiyModal modal;
     private int page;
-    private MenuTabBar tabs;
+    private TabNavigationBar tabs;
     private DiyUiPriorityScreen priority;
 
     private PlitkiTest(Screen parent) {
@@ -54,7 +55,7 @@ public final class PlitkiTest extends DiyScreen {
     }
 
     public static void toggleDebug(Minecraft client) {
-        Screen current = client.gui.screen();
+        Screen current = DiyClientPlatform.screen(client);
         if (current instanceof DiyUiPriorityScreen priority) {
             priority.closeTest();
         } else if (current instanceof PlitkiTest debugScreen) {

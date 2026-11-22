@@ -45,6 +45,9 @@ loom {
 				vmArg '-Xss4M'
 				vmArg '-XX:StackShadowPages=32'
 			}
+			if (providers.systemProperty('diylib.debug').getOrElse('false').equalsIgnoreCase('true')) {
+				vmArg '-Ddiylib.debug=true'
+			}
 			vmArg '--sun-misc-unsafe-memory-access=allow'
 			vmArg '--enable-native-access=ALL-UNNAMED'
 		}
@@ -65,11 +68,13 @@ dependencies {
 	def clothConfig = file('libs/cloth-config-fabric-26.3.159.jar')
 	if (clothConfig.exists()) {
 		compileOnly files(clothConfig)
-		runtimeOnly files(clothConfig)
 	} else {
 		compileOnly 'me.shedaniel.cloth:cloth-config-fabric:26.3.159'
-		runtimeOnly 'me.shedaniel.cloth:cloth-config-fabric:26.3.159'
 	}
+
+	def caffeine = 'com.github.ben-manes.caffeine:caffeine:3.3.1'
+	implementation caffeine
+	include caffeine
 
 	testImplementation platform('org.junit:junit-bom:5.11.3')
 	testImplementation 'org.junit.jupiter:junit-jupiter'

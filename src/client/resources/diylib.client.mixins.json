@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "dev.diylib.client.mixin",
-  "compatibilityLevel": "JAVA_25",
-  "client": ["GuiGraphicsExtractorMixin", "GuiRendererMixin"],
-  "injectors": { "defaultRequire": 1 }
-}
