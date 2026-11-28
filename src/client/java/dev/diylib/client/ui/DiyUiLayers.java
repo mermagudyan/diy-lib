@@ -302,11 +302,20 @@ public final class DiyUiLayers {
     }
 
     private static void samplePriorities(List<Entry> entries, long now) {
+        boolean changed = false;
         for (Entry entry : entries) {
-            if (entry.group != null) entry.group.currentPriority = entry.group.motion.value(now);
-            if (entry.hoverOffset != null) entry.offset = entry.hoverOffset.value(now);
+            if (entry.group != null) {
+                double priority = entry.group.motion.value(now);
+                changed |= priority != entry.group.currentPriority;
+                entry.group.currentPriority = priority;
+            }
+            if (entry.hoverOffset != null) {
+                double offset = entry.hoverOffset.value(now);
+                changed |= offset != entry.offset;
+                entry.offset = offset;
+            }
         }
-        entries.sort(BY_PRIORITY);
+        if (changed) entries.sort(BY_PRIORITY);
     }
 
     public void draw(Plane plane, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {

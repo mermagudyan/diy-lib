@@ -6,8 +6,26 @@ import java.util.List;
 
 public final class DiyTileLayout {
     public record Tile(Area area, int priority) {}
+    public record Attachment(Area area, int direction) {}
 
     private DiyTileLayout() {}
+
+    public static Attachment attachSide(Area parent, Area viewport, int width, int height,
+                                        int preferredY, int preferredDirection) {
+        int left = parent.x() - viewport.x();
+        int right = viewport.right() - parent.right();
+        int side;
+        if (left >= width && right >= width) side = preferredDirection < 0 ? -1 : 1;
+        else if (left >= width) side = -1;
+        else if (right >= width) side = 1;
+        else side = right >= left ? 1 : -1;
+        int w = Math.clamp(width, 0, viewport.width());
+        int h = Math.clamp(height, 0, Math.min(parent.height(), viewport.height()));
+        int x = Math.clamp(side < 0 ? parent.x() - w : parent.right(), viewport.x(), viewport.right() - w);
+        int top = Math.clamp(parent.y(), viewport.y(), viewport.bottom() - h);
+        int bottom = Math.clamp(parent.bottom() - h, top, viewport.bottom() - h);
+        return new Attachment(new Area(x, Math.clamp(preferredY, top, bottom), w, h), side);
+    }
 
     public static boolean canPlace(Area area, int priority, List<Tile> peers) {
         return peers.stream().noneMatch(peer -> peer.priority() == priority && area.intersects(peer.area()));
