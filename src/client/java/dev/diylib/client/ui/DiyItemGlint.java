@@ -1,18 +1,19 @@
 package dev.diylib.client.ui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import dev.diylib.client.DiyClientPlatform;
-import net.minecraft.client.resources.model.sprite.SpriteId;
+import net.minecraft.client.resources.model.Material;
+import net.minecraft.resources.Identifier;
 
 record DiyItemGlint(float texelsX, float texelsY, float angle, float u, float v) {
     private static final int UV_UNITS = 128;
     private static final float ITEM_PIXELS = 16;
-    private static final SpriteId SPRITE = Sheets.ITEMS_MAPPER.defaultNamespaceApply("diamond_sword");
+    private static final Identifier GLINT = Identifier.withDefaultNamespace("textures/misc/enchanted_glint_item.png");
+    private static final Material SPRITE = Sheets.ITEMS_MAPPER.defaultNamespaceApply("diamond_sword");
 
-    static DiyItemGlint sample(GuiGraphicsExtractor graphics) {
+    static DiyItemGlint sample(GuiGraphics graphics) {
         var matrix = DiyClientPlatform.glintMatrix();
         var sprite = graphics.getSprite(SPRITE);
         float scale = (float) Math.hypot(matrix.m00(), matrix.m01()) * UV_UNITS / ITEM_PIXELS;
@@ -24,7 +25,7 @@ record DiyItemGlint(float texelsX, float texelsY, float angle, float u, float v)
                 (float) Math.atan2(matrix.m01(), matrix.m00()), u, v);
     }
 
-    void draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int inset, int color) {
+    void draw(GuiGraphics graphics, int x, int y, int width, int height, int inset, int color) {
         if (width <= inset * 2 || height <= inset * 2) return;
         int extent = (int) Math.ceil(Math.hypot(width * texelsX, height * texelsY)) + 1;
         graphics.enableScissor(x + inset, y + inset, x + width - inset, y + height - inset);
@@ -35,7 +36,7 @@ record DiyItemGlint(float texelsX, float texelsY, float angle, float u, float v)
             pose.translate(x, y);
             pose.scale(1 / texelsX, 1 / texelsY);
             pose.rotate(-angle);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, ItemFeatureRenderer.ENCHANTED_GLINT_ITEM,
+            graphics.blit(RenderPipelines.GUI_TEXTURED, GLINT,
                     -extent, -extent, u - extent, v - extent, extent * 2, extent * 2, UV_UNITS, UV_UNITS, color);
         } finally {
             pose.popMatrix();

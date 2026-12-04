@@ -1,6 +1,6 @@
 package dev.diylib.client.ui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -9,9 +9,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public final class DiyItemIcon {
-    public static void draw(GuiGraphicsExtractor g, Item item, int x, int y) {
-        if (item.builtInRegistryHolder().areComponentsBound()) {
-            g.fakeItem(new ItemStack(item), x, y);
+    public static void draw(GuiGraphics g, Item item, int x, int y) {
+        if (item.builtInRegistryHolder().isBound()) {
+            g.renderFakeItem(new ItemStack(item), x, y);
             return;
         }
         var id = BuiltInRegistries.ITEM.getKey(item);

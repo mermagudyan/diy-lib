@@ -1,0 +1,48 @@
+package dev.diylib.client.ui;
+
+import dev.diylib.Diy;
+import dev.diylib.theme.Theme;
+import dev.diylib.theme.ThemeTokens;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+
+public abstract class DiyScreen extends DiyLegacyScreen {
+    protected DiyScreen(String title) {
+        super(Component.literal(title));
+    }
+
+    protected Theme theme() {
+        return Diy.themes().active();
+    }
+
+    protected int color(String token) {
+        return theme().color(token).argb();
+    }
+
+    protected int muted() {
+        return color(ThemeTokens.TEXT_MUTED);
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        Theme theme = theme();
+        graphics.fill(0, 0, width, height, theme.color(ThemeTokens.BACKDROP).argb());
+    }
+
+    protected void extractPanoramaBackdrop(GuiGraphics graphics, float partialTick) {
+        renderPanorama(graphics, partialTick);
+        graphics.fill(0, 0, width, height, 0x3A1C1C1C);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return true;
+    }
+
+    protected void drawTitle(GuiGraphics graphics, String subtitle) {
+        Theme theme = theme();
+        graphics.drawString(DiyRenderer.font(), DiyAccent.heading(title.getString()), 16, 14, 0xFFFFFFFF, true);
+        DiyRenderer.text(graphics, subtitle, 16 + DiyRenderer.font().width(title.getString()) + 8, 15, muted());
+        graphics.fill(16, 29, width - 16, 30, theme.color(ThemeTokens.BORDER).argb());
+    }
+}

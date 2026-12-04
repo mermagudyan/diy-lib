@@ -1,0 +1,137 @@
+plugins {
+	id 'fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+version = project.version
+group = project.group
+
+base {
+	archivesName = 'diylib'
+}
+
+repositories {
+	mavenCentral()
+	maven {
+		name = 'Fabric'
+		url = 'https://maven.fabricmc.net/'
+	}
+	// Optional integrations. The local jars in libs/ are used first so the
+	// project still builds without network access.
+	maven {
+		name = 'Shedaniel'
+		url = 'https://maven.shedaniel.me/'
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"diylib" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+
+	runs {
+		client {
+			client()
+			// Offline development identity. Matches the run configuration used
+			// by the 26.3 reference workspace so saves and keybinds stay stable.
+			programArgs '--username', 'mermagudyan', '--uuid', 'ad96c39f1b2047a58b5802365e1cad34'
+			if (providers.systemProperty('diylib.debug').getOrElse('false').equalsIgnoreCase('true')) {
+				vmArg '-Ddiylib.debug=true'
+			}
+			vmArg '--enable-native-access=ALL-UNNAMED'
+		}
+		server {
+			server()
+			programArgs 'nogui'
+		}
+	}
+}
+
+def legacyScrollSource = switch (project.minecraft_version) {
+    case ['1.21.1', '1.21.2', '1.21.3'] -> 'mc1211'
+    case '1.21.4' -> 'mc1214'
+    default -> throw new GradleException("Missing DIY scroll adapter for ${project.minecraft_version}")
+}
+sourceSets.client.java.srcDir "src/compat/${legacyScrollSource}/java"
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Optional: Cloth Config is used only for the generated settings screen.
+	// DIY Lib keeps its own config format and does not require Cloth at runtime.
+	def clothConfig = file('libs/cloth-config-15.0.140-fabric.jar')
+	if (clothConfig.exists()) {
+		modCompileOnly files(clothConfig)
+	} else {
+		modCompileOnly 'me.shedaniel.cloth:cloth-config-fabric:15.0.140'
+	}
+
+	def caffeine = 'com.github.ben-manes.caffeine:caffeine:3.3.1'
+	implementation caffeine
+	include caffeine
+
+	testImplementation platform('org.junit:junit-bom:5.11.3')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+	useJUnitPlatform()
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+	inputs.property 'min_loader_version', project.min_loader_version
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': version, 'min_loader_version': project.min_loader_version
+	}
+}
+
+configurations.apiElements.outgoing.variants.named('classes') {
+    def clientCompiler = tasks.named('compileClientJava', JavaCompile)
+    artifact(clientCompiler.flatMap { it.destinationDirectory }) {
+        type = 'java-classes-directory'
+        builtBy clientCompiler
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+	def projectName = project.name
+	inputs.property 'projectName', projectName
+
+	from('LICENSE') {
+		rename { "${it}_$projectName" }
+	}
+}
+
+publishing {
+	publications {
+		create('mavenJava', MavenPublication) {
+			from components.java
+		}
+	}
+
+	repositories {
+	}
+}

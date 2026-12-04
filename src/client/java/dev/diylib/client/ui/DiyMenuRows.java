@@ -4,7 +4,7 @@ import dev.diylib.api.Scrollbar;
 import dev.diylib.theme.Theme;
 import dev.diylib.theme.ThemeTokens;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
@@ -13,7 +13,7 @@ import java.util.function.IntPredicate;
 final class DiyMenuRows {
     @FunctionalInterface
     interface RowContent {
-        void draw(GuiGraphicsExtractor graphics, int row, int x, int y, int width, int textColor);
+        void draw(GuiGraphics graphics, int row, int x, int y, int width, int textColor);
     }
 
     private static final int BAR = 4;
@@ -93,14 +93,14 @@ final class DiyMenuRows {
         return grab >= 0;
     }
 
-    void draw(GuiGraphicsExtractor graphics, int mx, int my, int selected, int focused,
+    void draw(GuiGraphics graphics, int mx, int my, int selected, int focused,
               RowContent content, IntPredicate enabled, float scrollbarAlpha) {
         draw(graphics, mx, my, selected, focused, content, enabled, scrollbarAlpha, null);
         if (width > 0 && height > 0)
-            graphics.outline(x, y, width, height, DiyRenderer.theme().color(ThemeTokens.BORDER_STRONG).argb());
+            graphics.renderOutline(x, y, width, height, DiyRenderer.theme().color(ThemeTokens.BORDER_STRONG).argb());
     }
 
-    void draw(GuiGraphicsExtractor graphics, int mx, int my, int selected, int focused,
+    void draw(GuiGraphics graphics, int mx, int my, int selected, int focused,
               RowContent content, IntPredicate enabled, float scrollbarAlpha, DiyUiLayers.Area mask) {
         if (width <= 0 || height <= 0) {
             return;
@@ -132,6 +132,8 @@ final class DiyMenuRows {
         }
         if (scrollable() && scrollbarAlpha > 0) {
             int thumb = thumbTop();
+            boolean insideMask = mask == null || mask.contains(mx, my);
+            DiySliderTrack.verticalCursor(graphics, insideMask && scrollbarHit(mx, my), dragging());
             graphics.fill(x + width - BAR, y, x + width, y + height, theme.color(ThemeTokens.SURFACE_ALT).argb());
             graphics.fill(x + width - BAR, thumb, x + width - 1, thumb + thumbHeight(),
                     theme.color(ThemeTokens.BORDER_STRONG).withAlpha(Math.min(1, scrollbarAlpha)).argb());
@@ -139,10 +141,10 @@ final class DiyMenuRows {
         graphics.disableScissor();
     }
 
-    static void drawLabel(GuiGraphicsExtractor graphics, Font font, Component label,
+    static void drawLabel(GuiGraphics graphics, Font font, Component label,
                           int x, int y, int width, int color) {
         if (width > 0) {
-            graphics.text(font, Language.getInstance().getVisualOrder(font.substrByWidth(label, width)),
+            graphics.drawString(font, Language.getInstance().getVisualOrder(font.substrByWidth(label, width)),
                     x, y, color, false);
         }
     }

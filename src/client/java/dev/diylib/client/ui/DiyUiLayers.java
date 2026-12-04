@@ -1,7 +1,7 @@
 package dev.diylib.client.ui;
 
 import dev.diylib.animation.RetargetableValue;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -45,7 +45,7 @@ public final class DiyUiLayers {
 
     @FunctionalInterface
     public interface Layer {
-        void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta);
+        void draw(GuiGraphics graphics, int mouseX, int mouseY, float delta);
         default boolean visible() { return true; }
         default boolean click(MouseButtonEvent event, boolean doubleClick) { return false; }
         default boolean release(MouseButtonEvent event) { return false; }
@@ -318,7 +318,7 @@ public final class DiyUiLayers {
         if (changed) entries.sort(BY_PRIORITY);
     }
 
-    public void draw(Plane plane, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void draw(Plane plane, GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         var planeLayers = layers.get(plane);
         long now = System.nanoTime();
         // use one frame timestamp for all priority animations
@@ -359,17 +359,17 @@ public final class DiyUiLayers {
         }
     }
 
-    public static void dim(GuiGraphicsExtractor graphics, Area area, double opacity) {
+    public static void dim(GuiGraphics graphics, Area area, double opacity) {
         int alpha = (int) Math.round(255 * Math.clamp(opacity, 0, 1));
         if (alpha > 0) graphics.fill(area.x(), area.y(), area.right(), area.bottom(), alpha << 24);
     }
 
-    public static void drawLayer(GuiGraphicsExtractor graphics, Runnable draw) {
+    public static void drawLayer(GuiGraphics graphics, Runnable draw) {
         graphics.nextStratum();
         draw.run();
     }
 
-    public static void drawTile(GuiGraphicsExtractor graphics, Area area, Runnable draw) {
+    public static void drawTile(GuiGraphics graphics, Area area, Runnable draw) {
         if (area.width() > 0 && area.height() > 0) drawLayer(graphics, () -> clip(graphics, area, draw));
     }
 
@@ -395,7 +395,7 @@ public final class DiyUiLayers {
         return new Area(bounds.x(), upwards ? bounds.bottom() - shown : bounds.y(), bounds.width(), shown);
     }
 
-    public static void clip(GuiGraphicsExtractor graphics, Area area, Runnable draw) {
+    public static void clip(GuiGraphics graphics, Area area, Runnable draw) {
         if (area.width() == 0 || area.height() == 0) return;
         graphics.enableScissor(area.x(), area.y(), area.right(), area.bottom());
         try {
@@ -482,8 +482,8 @@ public final class DiyUiLayers {
     public boolean key(KeyEvent event) { return dispatch(entry -> entry.layer.key(event)); }
 
     private record WidgetLayer(AbstractWidget widget) implements Layer {
-        @Override public void draw(GuiGraphicsExtractor g, int x, int y, float delta) {
-            widget.extractRenderState(g, x, y, delta);
+        @Override public void draw(GuiGraphics g, int x, int y, float delta) {
+            widget.render(g, x, y, delta);
         }
         @Override public boolean visible() { return widget.visible; }
         @Override public boolean click(MouseButtonEvent event, boolean doubleClick) { return widget.mouseClicked(event, doubleClick); }

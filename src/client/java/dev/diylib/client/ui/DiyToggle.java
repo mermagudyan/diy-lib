@@ -1,6 +1,6 @@
 package dev.diylib.client.ui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -24,10 +24,10 @@ public class DiyToggle extends AbstractWidget {
 
     public void setChecked(boolean checked) { this.checked = checked; }
 
-    public static void drawBox(GuiGraphicsExtractor g, int x, int y, int width, int height,
+    public static void drawBox(GuiGraphics g, int x, int y, int width, int height,
                                boolean checked, boolean highlighted, boolean enabled) {
         if (width <= 0 || height <= 0) return;
-        if (enabled) g.outline(x, y, width, height, highlighted ? 0xFFFFFFFF : 0xFFA5A5A5);
+        if (enabled) g.renderOutline(x, y, width, height, highlighted ? 0xFFFFFFFF : 0xFFA5A5A5);
         else DiyControlSkin.enchanted(g, x, y, width, height);
         int inset = Math.max(2, Math.min(width, height) / 4);
         if (checked && width > inset * 2 && height > inset * 2) {
@@ -54,7 +54,7 @@ public class DiyToggle extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+    protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
         drawBox(g, getX(), getY(), getWidth(), getHeight(), checked, isHoveredOrFocused(), active);
         handleCursor(g);
     }

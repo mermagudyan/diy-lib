@@ -2,7 +2,7 @@ package dev.diylib.client.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -99,12 +99,12 @@ public class DiyContextMenu {
         return false;
     }
 
-    public void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    public void draw(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.nextStratum();
         drawInLayer(graphics, mouseX, mouseY);
     }
 
-    void drawInLayer(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    void drawInLayer(GuiGraphics graphics, int mouseX, int mouseY) {
         rows.draw(graphics, mouseX, mouseY, -1, focused,
                 (g, row, x, y, width, color) -> DiyMenuRows.drawLabel(g, font, entries.get(row).label(),
                         x, y + 3, width, color),

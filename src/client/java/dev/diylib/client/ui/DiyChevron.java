@@ -1,21 +1,21 @@
 package dev.diylib.client.ui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 public final class DiyChevron {
     private DiyChevron() {}
 
-    public static void vertical(GuiGraphicsExtractor graphics, int x, int y, double direction,
+    public static void vertical(GuiGraphics graphics, int x, int y, double direction,
                                 double opening, int barDirection, int color) {
         draw(graphics, x, y, direction, opening, barDirection, 0, color);
     }
 
-    public static void horizontal(GuiGraphicsExtractor graphics, int x, int y, double direction,
+    public static void horizontal(GuiGraphics graphics, int x, int y, double direction,
                                   double opening, int color) {
         double straightAt = .4;
         double bend = direction * ease(1 - opening / straightAt);
         double separation = ease((opening - straightAt) / (1 - straightAt));
-        draw(graphics, x, y, bend, separation, 1, (float) (-Math.PI / 2), color);
+        draw(graphics, x, y, bend, separation, direction, (float) (-Math.PI / 2), color);
     }
 
     private static double ease(double progress) {
@@ -23,8 +23,8 @@ public final class DiyChevron {
         return t * t * (3 - 2 * t);
     }
 
-    private static void draw(GuiGraphicsExtractor graphics, int x, int y, double bend,
-                             double opening, int barDirection, float rotation, int color) {
+    private static void draw(GuiGraphics graphics, int x, int y, double bend,
+                             double opening, double barDirection, float rotation, int color) {
         float center = (float) (1.5 + .5 * opening);
         double chevronLength = 3 * Math.hypot(1, bend);
         float length = (float) (chevronLength + (4.5 - chevronLength) * opening + .4);
@@ -39,7 +39,7 @@ public final class DiyChevron {
         }
     }
 
-    private static void stroke(GuiGraphicsExtractor graphics, float x, float angle, float length, int color) {
+    private static void stroke(GuiGraphics graphics, float x, float angle, float length, int color) {
         var pose = graphics.pose();
         pose.pushMatrix().translate(x, 0).rotate(angle).scale(length / 2, 1).translate(0, -.5f);
         try {

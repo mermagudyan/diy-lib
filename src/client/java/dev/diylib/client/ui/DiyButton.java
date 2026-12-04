@@ -3,7 +3,7 @@ package dev.diylib.client.ui;
 import dev.diylib.theme.ThemeTokens;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
@@ -45,7 +45,7 @@ public final class DiyButton extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         var theme = DiyRenderer.theme();
         DiyOutline outline = selected && normal == null ? DiyOutline.solid(theme.color(ThemeTokens.ACCENT).argb()) : normal;
         DiyControlSkin.button(graphics, getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(), outline, focus);
@@ -54,7 +54,7 @@ public final class DiyButton extends AbstractWidget {
         String label = DiyRenderer.clip(getMessage().getString(), getWidth() - 8);
         int textX = getX() + (getWidth() - font.width(label)) / 2;
         int textY = getY() + (getHeight() - font.lineHeight) / 2 + 1;
-        graphics.text(font, label, textX, textY, foreground, false);
+        graphics.drawString(font, label, textX, textY, foreground, false);
         handleCursor(graphics);
     }
 

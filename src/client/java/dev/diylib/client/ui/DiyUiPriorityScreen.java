@@ -5,7 +5,7 @@ import dev.diylib.client.DiyClientState;
 import dev.diylib.theme.Theme;
 import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -82,17 +82,17 @@ final class DiyUiPriorityScreen extends DiyScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int x, int y, float delta) {
+    public void renderBackground(GuiGraphics g, int x, int y, float delta) {
         extractPanoramaBackdrop(g, delta);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float delta) {
+    public void render(GuiGraphics g, int x, int y, float delta) {
         DiyRenderer.withTheme(DiyRenderer.DARK, () -> {
             layers.draw(DiyUiLayers.Plane.TILE, g, x, y, delta);
-            g.text(font, font.plainSubstrByWidth(status.getString(), Math.max(0, width - 24)),
+            g.drawString(font, font.plainSubstrByWidth(status.getString(), Math.max(0, width - 24)),
                     12, 25, 0xFFC9C9C9);
-            super.extractRenderState(g, x, y, delta);
+            super.render(g, x, y, delta);
         });
     }
 
@@ -182,7 +182,7 @@ final class DiyUiPriorityScreen extends DiyScreen {
         }
 
         @Override
-        public void draw(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        public void draw(GuiGraphics g, int mx, int my, float delta) {
             Theme theme = DiyRenderer.theme();
             DiyRenderer.tile(g, area.x(), area.y(), area.width(), area.height(),
                     theme.color(dev.diylib.theme.ThemeTokens.SURFACE).argb(),

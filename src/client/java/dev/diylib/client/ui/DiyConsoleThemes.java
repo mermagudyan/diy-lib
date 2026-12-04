@@ -6,7 +6,7 @@ import dev.diylib.client.DiyClientState;
 import dev.diylib.theme.Theme;
 import dev.diylib.theme.ThemeColor;
 import dev.diylib.theme.ThemeTokens;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -83,7 +83,7 @@ final class DiyConsoleThemes {
         return true;
     }
 
-    void renderThemes(GuiGraphicsExtractor graphics, Theme theme, int x, int y, int width, int height) {
+    void renderThemes(GuiGraphics graphics, Theme theme, int x, int y, int width, int height) {
         Theme active = Diy.themes().active();
         int gap = 8;
         int leftWidth = (int) (width * 0.56);
@@ -101,7 +101,7 @@ final class DiyConsoleThemes {
             }
             ThemeColor color = active.color(PALETTE[i], ThemeColor.TRANSPARENT);
             graphics.fill(swatchX, swatchY, swatchX + 8, swatchY + 8, color.argb());
-            graphics.outline(swatchX, swatchY, 8, 8, theme.color(ThemeTokens.BORDER_STRONG).argb());
+            graphics.renderOutline(swatchX, swatchY, 8, 8, theme.color(ThemeTokens.BORDER_STRONG).argb());
             DiyRenderer.text(graphics, DiyRenderer.clip(PALETTE[i], columnWidth - 16),
                     swatchX + 13, swatchY, theme.color(ThemeTokens.TEXT).argb());
         }
@@ -128,7 +128,7 @@ final class DiyConsoleThemes {
         button.outlines(DiyOutline.solid(0xFFC9C9C9), DiyOutline.solid(0xFFFFFFFF));
     }
 
-    private static void drawPanel(GuiGraphicsExtractor graphics, Theme theme, String title,
+    private static void drawPanel(GuiGraphics graphics, Theme theme, String title,
                                   int x, int y, int width, int height) {
         if (width <= 0 || height < 19) return;
         DiyRenderer.tile(graphics, x, y, width, height, theme.color(ThemeTokens.SURFACE).argb(),

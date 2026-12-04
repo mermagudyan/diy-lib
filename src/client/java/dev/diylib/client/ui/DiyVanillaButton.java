@@ -1,6 +1,6 @@
 package dev.diylib.client.ui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -52,13 +52,13 @@ public final class DiyVanillaButton extends Button.Plain {
         };
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float tick) {
+    @Override protected void renderContents(GuiGraphics g, int mx, int my, float tick) {
         if (active && normal == null && focus == null) {
-            super.extractContents(g, mx, my, tick);
+            super.renderContents(g, mx, my, tick);
             return;
         }
         DiyControlSkin.button(g, getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(),
                 normal, focus, enchantedMode);
-        extractDefaultLabel(g.textRendererForWidget(this, GuiGraphicsExtractor.HoveredTextEffects.NONE));
+        renderDefaultLabel(g.textRendererForWidget(this, GuiGraphics.HoveredTextEffects.NONE));
     }
 }

@@ -5,7 +5,7 @@ import dev.diylib.client.DiyClientState;
 import dev.diylib.client.DiyClientPlatform;
 import net.minecraft.client.Minecraft;
 import dev.diylib.theme.ThemeTokens;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.screens.Screen;
@@ -169,8 +169,8 @@ public final class PlitkiTest extends DiyScreen {
             var card = new DiyUiLayers.Area(x, y - 2 + offset, Math.max(0, width), 16);
             layers.add(DiyUiLayers.Plane.TILE, number, (g, mx, my, delta) -> DiyUiLayers.clip(g, card, () -> {
                 DiyRenderer.tile(g, card.x(), card.y(), card.width(), card.height(), color(ThemeTokens.SURFACE), DiyOutline.solid(color(ThemeTokens.BORDER)));
-                if (item.builtInRegistryHolder().areComponentsBound()) {
-                    g.fakeItem(new ItemStack(item), card.x() + 2, card.y());
+                if (item.builtInRegistryHolder().isBound()) {
+                    g.renderFakeItem(new ItemStack(item), card.x() + 2, card.y());
                 } else {
                     g.blit(RenderPipelines.GUI_TEXTURED, BIOME_ICONS.get(number - 1),
                             card.x() + 2, card.y(), 0, 0, 16, 16, 16, 16);
@@ -222,7 +222,7 @@ public final class PlitkiTest extends DiyScreen {
             public boolean visible() { return dropdown.isPopupVisible(); }
 
             @Override
-            public void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            public void draw(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
                 dropdown.drawInLayer(graphics, mouseX, mouseY, availableBelow(), 1);
             }
 
@@ -288,7 +288,7 @@ public final class PlitkiTest extends DiyScreen {
             public boolean visible() { return context != null; }
 
             @Override
-            public void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            public void draw(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
                 context.drawInLayer(graphics, mouseX, mouseY);
             }
 
@@ -347,7 +347,7 @@ public final class PlitkiTest extends DiyScreen {
             public boolean visible() { return modal != null; }
 
             @Override
-            public void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            public void draw(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
                 modal.drawInLayer(graphics, mouseX, mouseY, delta);
             }
 
@@ -367,18 +367,18 @@ public final class PlitkiTest extends DiyScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         extractPanoramaBackdrop(graphics, delta);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         DiyRenderer.withTheme(theme(), () -> drawDebug(graphics, mouseX, mouseY, delta));
     }
 
-    private void drawDebug(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    private void drawDebug(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         layers.draw(DiyUiLayers.Plane.TILE, graphics, mouseX, mouseY, delta);
-        super.extractRenderState(graphics, modal == null ? mouseX : -1, modal == null ? mouseY : -1, delta);
+        super.render(graphics, modal == null ? mouseX : -1, modal == null ? mouseY : -1, delta);
         layers.draw(DiyUiLayers.Plane.POPUP, graphics, mouseX, mouseY, delta);
         layers.draw(DiyUiLayers.Plane.MODAL, graphics, mouseX, mouseY, delta);
     }

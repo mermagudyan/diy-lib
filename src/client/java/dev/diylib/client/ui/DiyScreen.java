@@ -3,7 +3,7 @@ package dev.diylib.client.ui;
 import dev.diylib.Diy;
 import dev.diylib.theme.Theme;
 import dev.diylib.theme.ThemeTokens;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -25,13 +25,13 @@ public abstract class DiyScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         Theme theme = theme();
         graphics.fill(0, 0, width, height, theme.color(ThemeTokens.BACKDROP).argb());
     }
 
-    protected void extractPanoramaBackdrop(GuiGraphicsExtractor graphics, float partialTick) {
-        extractPanorama(graphics, partialTick);
+    protected void extractPanoramaBackdrop(GuiGraphics graphics, float partialTick) {
+        renderPanorama(graphics, partialTick);
         graphics.fill(0, 0, width, height, 0x3A1C1C1C);
     }
 
@@ -40,9 +40,9 @@ public abstract class DiyScreen extends Screen {
         return true;
     }
 
-    protected void drawTitle(GuiGraphicsExtractor graphics, String subtitle) {
+    protected void drawTitle(GuiGraphics graphics, String subtitle) {
         Theme theme = theme();
-        DiyRenderer.textShadow(graphics, title.getString(), 16, 14, color(ThemeTokens.TEXT));
+        graphics.drawString(DiyRenderer.font(), DiyAccent.heading(title.getString()), 16, 14, 0xFFFFFFFF, true);
         DiyRenderer.text(graphics, subtitle, 16 + DiyRenderer.font().width(title.getString()) + 8, 15, muted());
         graphics.fill(16, 29, width - 16, 30, theme.color(ThemeTokens.BORDER).argb());
     }

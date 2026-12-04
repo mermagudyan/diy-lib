@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.diylib.theme.Theme;
 import dev.diylib.theme.ThemeTokens;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -17,7 +17,7 @@ import java.util.function.BooleanSupplier;
 public class DiyModal {
     @FunctionalInterface
     public interface Panel {
-        void draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height);
+        void draw(GuiGraphics graphics, int x, int y, int width, int height);
     }
 
     private static final int MARGIN = 8;
@@ -31,6 +31,7 @@ public class DiyModal {
     private final List<AbstractWidget> buttons;
     private final Panel panel;
     private DiyOutline outline;
+    private boolean animatedHeading;
     private List<FormattedCharSequence> lines = List.of();
     private int x, y, width, height, screenWidth, screenHeight;
     private int focus = -1;
@@ -39,7 +40,7 @@ public class DiyModal {
                     Runnable dismiss, AbstractWidget... buttons) {
         this((graphics, x, y, width, height) -> DiyRenderer.tile(graphics, x, y, width, height, DiyRenderer.theme().color(ThemeTokens.SURFACE).argb(), null),
                 font, title, body, firstEnabled, dismiss, buttons);
-        outline = (graphics, x, y, width, height) -> graphics.outline(x, y, width, height,
+        outline = (graphics, x, y, width, height) -> graphics.renderOutline(x, y, width, height,
                 DiyRenderer.theme().color(ThemeTokens.BORDER).argb());
     }
 
@@ -52,6 +53,10 @@ public class DiyModal {
         this.firstEnabled = firstEnabled;
         this.dismiss = dismiss;
         this.buttons = List.of(buttons);
+    }
+
+    public void animatedHeading() {
+        animatedHeading = true;
     }
 
     public DiyModal outline(DiyOutline style) {
@@ -84,27 +89,27 @@ public class DiyModal {
         syncFocus();
     }
 
-    public void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void draw(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         graphics.nextStratum();
         drawInLayer(graphics, mouseX, mouseY, delta);
     }
 
-    void drawInLayer(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    void drawInLayer(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         syncFocus();
         Theme theme = DiyRenderer.theme();
         DiyRenderer.dim(graphics, screenWidth, screenHeight, theme.color(ThemeTokens.BACKDROP));
         panel.draw(graphics, x, y, width, height);
         if (outline != null) outline.draw(graphics, x, y, width, height);
         graphics.enableScissor(x, y, x + width, y + height);
-        DiyMenuRows.drawLabel(graphics, font, title, x + PAD, y + PAD, width - 2 * PAD,
+        DiyMenuRows.drawLabel(graphics, font, animatedHeading ? DiyAccent.heading(title.getString()) : title, x + PAD, y + PAD, width - 2 * PAD,
                 theme.color(ThemeTokens.TEXT).argb());
         int baseline = y + PAD + font.lineHeight + 1;
         for (FormattedCharSequence line : lines) {
-            graphics.text(font, line, x + PAD, baseline, theme.color(ThemeTokens.TEXT).argb(), false);
+            graphics.drawString(font, line, x + PAD, baseline, theme.color(ThemeTokens.TEXT).argb(), false);
             baseline += font.lineHeight;
         }
         for (AbstractWidget button : buttons) {
-            button.extractRenderState(graphics, mouseX, mouseY, delta);
+            button.render(graphics, mouseX, mouseY, delta);
         }
         graphics.disableScissor();
     }

@@ -7,7 +7,7 @@ import dev.diylib.client.ui.PlitkiTest;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -108,7 +108,7 @@ public final class DiyLibClient implements ClientModInitializer {
         }
 
         private void tick(Minecraft client) {
-            var key = KeyMappingHelper.getBoundKeyOf(mapping);
+            var key = KeyBindingHelper.getBoundKeyOf(mapping);
             boolean buttonDown = !mapping.isUnbound() && (key.getType() == InputConstants.Type.KEYSYM
                     ? InputConstants.isKeyDown(client.getWindow(), key.getValue()) : mapping.isDown());
             if (client.isWindowActive() && buttonDown && modifiersDown(client)

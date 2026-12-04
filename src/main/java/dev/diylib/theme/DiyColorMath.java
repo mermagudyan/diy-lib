@@ -24,6 +24,11 @@ public final class DiyColorMath {
         return toned;
     }
 
+    public static long textSampleTime(long millis) {
+        // both the 5120 ms tonal wave and 6400 ms color sway return to the same phase here
+        return Math.floorMod(millis, 25_600) / 16 * 16;
+    }
+
     public static float borderBlend(long millis, double position) {
         double sway = Math.sin(Math.floorMod(millis, 6400) * Math.TAU / 6400) * .18;
         double blend = .5 + .5 * Math.cos((position - sway) * Math.TAU);

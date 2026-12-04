@@ -1,7 +1,7 @@
 package dev.diylib.client.ui;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 public final class DiyBlur {
     private DiyBlur() {}
@@ -10,7 +10,7 @@ public final class DiyBlur {
         return Minecraft.getInstance().options.getMenuBackgroundBlurriness();
     }
 
-    public static void fullScreen(GuiGraphicsExtractor graphics) {
+    public static void fullScreen(GuiGraphics graphics) {
         if (vanillaRadius() > 0) graphics.blurBeforeThisStratum();
     }
 }

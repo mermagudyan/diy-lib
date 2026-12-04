@@ -24,7 +24,7 @@ final class DiyThemeResources extends SimplePreparableReloadListener<DiyThemeRes
     record Themes(Map<String, Theme> loaded, Set<String> invalid) {}
 
     static void register() {
-        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(
+        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloader(
                 Identifier.fromNamespaceAndPath("diylib", "themes"), new DiyThemeResources());
     }
 

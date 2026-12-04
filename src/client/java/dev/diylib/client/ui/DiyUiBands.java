@@ -1,11 +1,11 @@
 package dev.diylib.client.ui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 public record DiyUiBands(int width, int height, int header, int footer) {
     @FunctionalInterface
     public interface Painter {
-        void draw(GuiGraphicsExtractor graphics, DiyUiLayers.Area area);
+        void draw(GuiGraphics graphics, DiyUiLayers.Area area);
     }
 
     public DiyUiBands {
@@ -19,7 +19,7 @@ public record DiyUiBands(int width, int height, int header, int footer) {
         return new DiyUiLayers.Area(0, header, width, footer - header);
     }
 
-    public void clipContent(GuiGraphicsExtractor graphics, Runnable draw) {
+    public void clipContent(GuiGraphics graphics, Runnable draw) {
         DiyUiLayers.clip(graphics, content(), draw);
     }
 

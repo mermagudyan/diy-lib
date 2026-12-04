@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "diylib",
+  "version": "${version}",
+  "name": "DIY Lib",
+  "description": "UI components, rendering tools, and shared background tasks for Minecraft mods.",
+  "authors": [
+    "mermagudyan"
+  ],
+  "contact": {
+    "homepage": "https://github.com/mermagudyan/diy-lib",
+    "sources": "https://github.com/mermagudyan/diy-lib",
+    "issues": "https://github.com/mermagudyan/diy-lib/issues"
+  },
+  "license": "MPL-2.0",
+  "icon": "assets/diylib/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.diylib.DiyLib"
+    ],
+    "client": [
+      "dev.diylib.client.DiyLibClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "diylib.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${min_loader_version}",
+    "minecraft": "1.21.9",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "cloth-config": "*",
+    "geckolib": "*"
+  }
+}

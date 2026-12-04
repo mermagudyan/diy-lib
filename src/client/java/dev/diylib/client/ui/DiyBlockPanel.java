@@ -3,7 +3,8 @@ package dev.diylib.client.ui;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.diylib.client.mixin.GuiGraphicsInvoker;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -45,7 +46,7 @@ public enum DiyBlockPanel {
         return Identifier.withDefaultNamespace("textures/block/" + name + ".png");
     }
 
-    public void draw(GuiGraphicsExtractor g, int x, int y, int width, int height, long seed) {
+    public void draw(GuiGraphics g, int x, int y, int width, int height, long seed) {
         if (width <= 0 || height <= 0) return;
         var area = new DiyUiLayers.Area(x, y, width, height);
         if (this == PRISMARINE) {
@@ -55,7 +56,8 @@ public enum DiyBlockPanel {
 
         var block = Minecraft.getInstance().getTextureManager().getTexture(texture);
         var sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
-        g.blit(block.getTextureView(), sampler, x, y, area.right(), area.bottom(), 0, width / 16f, 0, height / 16f);
+        ((GuiGraphicsInvoker) g).diy$submitBlit(RenderPipelines.GUI_TEXTURED, block.getTextureView(), sampler,
+                x, y, area.right(), area.bottom(), 0, width / 16f, 0, height / 16f, 0xFFFFFFFF);
         if (ores.length == 0) return;
 
         DiyUiLayers.clip(g, area, () -> {
@@ -69,7 +71,7 @@ public enum DiyBlockPanel {
         });
     }
 
-    private void drawPrismarine(GuiGraphicsExtractor graphics, DiyUiLayers.Area area) {
+    private void drawPrismarine(GuiGraphics graphics, DiyUiLayers.Area area) {
         long now = System.currentTimeMillis();
         int frame = (int) ((now / 5000) % PRISMARINE_FRAMES.length);
         int next = PRISMARINE_FRAMES[(frame + 1) % PRISMARINE_FRAMES.length];
@@ -87,7 +89,7 @@ public enum DiyBlockPanel {
         };
     }
 
-    public static void panel(GuiGraphicsExtractor g, DiyBlockPanel skin, int x, int y, int width, int height, int a, int b) {
+    public static void panel(GuiGraphics g, DiyBlockPanel skin, int x, int y, int width, int height, int a, int b) {
         skin.draw(g, x, y, width, height, skin.ordinal() * 17L);
         g.fill(x, y, x + width, y + height, skin == PRISMARINE ? 0x9A102422 : 0xBC171712);
         DiyAccent.frame(g, x - 1, y - 1, width + 2, height + 2, 1,
