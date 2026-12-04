@@ -24,6 +24,11 @@ public final class DiyControlSkin {
         if (!active) {
             g.blitSprite(RenderPipelines.GUI_TEXTURED, DISABLED, x, y, width, height);
             enchanted(g, x, y, width, height, enchantedMode);
+            long millis = System.nanoTime() / 1_000_000L;
+            int light = 0xFFA48AC2, dark = 0xFF604780;
+            int top = DiyAccent.mix(light, dark, dev.diylib.theme.DiyColorMath.borderBlend(millis, 0));
+            int bottom = DiyAccent.mix(light, dark, dev.diylib.theme.DiyColorMath.borderBlend(millis, .5));
+            DiyOutline.linearGradient(top, bottom, DiyOutline.Mode.STROKE).draw(g, x, y, width, height);
             return;
         }
         var outline = highlighted && focus != null ? focus : normal;

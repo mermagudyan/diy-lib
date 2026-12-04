@@ -1,5 +1,7 @@
 package dev.diylib.client.ui;
 
+import com.mojang.blaze3d.platform.cursor.CursorType;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -7,6 +9,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class DiySliderTrack {
+    static void cursor(GuiGraphicsExtractor graphics, boolean hovered, boolean movable, boolean dragging) {
+        if (hovered) graphics.requestCursor(cursor(movable, dragging, CursorTypes.RESIZE_EW));
+    }
+
+    static void verticalCursor(GuiGraphicsExtractor graphics, boolean hovered, boolean dragging) {
+        if (hovered || dragging) graphics.requestCursor(cursor(true, dragging, CursorTypes.RESIZE_NS));
+    }
+
+    private static CursorType cursor(boolean movable, boolean dragging, CursorType dragCursor) {
+        return !movable ? CursorTypes.NOT_ALLOWED : dragging ? dragCursor : CursorTypes.POINTING_HAND;
+    }
     public enum HandleStyle { VANILLA, ENCHANTED, BEDROCK }
     private static final Identifier HANDLE = Identifier.withDefaultNamespace("widget/slider_handle");
     private static final Identifier HIGHLIGHT = Identifier.withDefaultNamespace("widget/slider_handle_highlighted");

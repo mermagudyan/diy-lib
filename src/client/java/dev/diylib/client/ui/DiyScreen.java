@@ -42,7 +42,7 @@ public abstract class DiyScreen extends Screen {
 
     protected void drawTitle(GuiGraphicsExtractor graphics, String subtitle) {
         Theme theme = theme();
-        DiyRenderer.textShadow(graphics, title.getString(), 16, 14, color(ThemeTokens.TEXT));
+        graphics.text(DiyRenderer.font(), DiyAccent.heading(title.getString()), 16, 14, 0xFFFFFFFF, true);
         DiyRenderer.text(graphics, subtitle, 16 + DiyRenderer.font().width(title.getString()) + 8, 15, muted());
         graphics.fill(16, 29, width - 16, 30, theme.color(ThemeTokens.BORDER).argb());
     }

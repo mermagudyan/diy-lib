@@ -132,6 +132,8 @@ final class DiyMenuRows {
         }
         if (scrollable() && scrollbarAlpha > 0) {
             int thumb = thumbTop();
+            boolean insideMask = mask == null || mask.contains(mx, my);
+            DiySliderTrack.verticalCursor(graphics, insideMask && scrollbarHit(mx, my), dragging());
             graphics.fill(x + width - BAR, y, x + width, y + height, theme.color(ThemeTokens.SURFACE_ALT).argb());
             graphics.fill(x + width - BAR, thumb, x + width - 1, thumb + thumbHeight(),
                     theme.color(ThemeTokens.BORDER_STRONG).withAlpha(Math.min(1, scrollbarAlpha)).argb());

@@ -63,16 +63,17 @@ public final class LifecycleManager {
         for (DiyModule module : ordered) {
             setModulePhase(module.id(), LifecyclePhase.INITIALIZING);
             try {
-                module.init(context);
                 initialized.add(module);
+                module.init(context);
                 setModulePhase(module.id(), LifecyclePhase.INITIALIZED);
             } catch (Exception | LinkageError error) {
                 setModulePhase(module.id(), LifecyclePhase.FAILED);
                 phase = LifecyclePhase.FAILED;
                 log.error("Module '" + module.id() + "' failed to initialize", error);
-                rollbackInitialization(initialized);
-                throw new DiyException(DiyErrorCode.MODULE_FAILED,
+                var failure = new DiyException(DiyErrorCode.MODULE_FAILED,
                         "Module '" + module.id() + "' failed to initialize", error);
+                rollback(initialized, failure);
+                throw failure;
             }
         }
         phase = LifecyclePhase.INITIALIZED;
@@ -92,8 +93,10 @@ public final class LifecycleManager {
                 setModulePhase(module.id(), LifecyclePhase.FAILED);
                 phase = LifecyclePhase.FAILED;
                 log.error("Module '" + module.id() + "' failed to start", error);
-                throw new DiyException(DiyErrorCode.MODULE_FAILED,
+                var failure = new DiyException(DiyErrorCode.MODULE_FAILED,
                         "Module '" + module.id() + "' failed to start", error);
+                rollback(ordered, failure);
+                throw failure;
             }
         }
         phase = LifecyclePhase.RUNNING;
@@ -117,12 +120,9 @@ public final class LifecycleManager {
             if (modulePhase != LifecyclePhase.RUNNING && modulePhase != LifecyclePhase.INITIALIZED) {
                 continue;
             }
-            setModulePhase(module.id(), LifecyclePhase.STOPPING);
             try {
-                module.stop(context);
-                setModulePhase(module.id(), LifecyclePhase.STOPPED);
+                stopModule(module);
             } catch (Exception | LinkageError error) {
-                setModulePhase(module.id(), LifecyclePhase.FAILED);
                 failures.add(module.id());
                 log.error("Module '" + module.id() + "' failed to stop", error);
             }
@@ -135,15 +135,26 @@ public final class LifecycleManager {
         log.info("Runtime stopped");
     }
 
-    private void rollbackInitialization(List<DiyModule> initialized) {
-        List<DiyModule> reverse = new ArrayList<>(initialized);
-        Collections.reverse(reverse);
-        for (DiyModule module : reverse) {
+    private void rollback(List<DiyModule> initialized, DiyException failure) {
+        for (int i = initialized.size() - 1; i >= 0; i--) {
+            DiyModule module = initialized.get(i);
             try {
-                module.stop(context);
-            } catch (Exception error) {
+                stopModule(module);
+            } catch (Exception | LinkageError error) {
+                failure.addSuppressed(error);
                 log.error("Rollback failed for module '" + module.id() + "'", error);
             }
+        }
+    }
+
+    private void stopModule(DiyModule module) throws Exception {
+        setModulePhase(module.id(), LifecyclePhase.STOPPING);
+        try {
+            module.stop(context);
+            setModulePhase(module.id(), LifecyclePhase.STOPPED);
+        } catch (Exception | LinkageError error) {
+            setModulePhase(module.id(), LifecyclePhase.FAILED);
+            throw error;
         }
     }
 

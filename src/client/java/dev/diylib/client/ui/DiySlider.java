@@ -53,6 +53,7 @@ public class DiySlider extends AbstractWidget {
         this.value = normalize(value);
     }
 
+    private boolean dragging;
     private DiySliderTrack.HandleStyle handleStyle = DiySliderTrack.HandleStyle.VANILLA;
 
     public DiySlider handleStyle(DiySliderTrack.HandleStyle style) {
@@ -68,6 +69,7 @@ public class DiySlider extends AbstractWidget {
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         DiySliderTrack.draw(graphics, DiyRenderer.font(), getX(), getY(), getWidth(), getHeight(),
                 ratio(), display.apply(value), isHoveredOrFocused(), movable(), handleStyle);
+        DiySliderTrack.cursor(graphics, isHovered(), movable(), dragging);
     }
 
     @Override
@@ -75,6 +77,7 @@ public class DiySlider extends AbstractWidget {
         if (!movable()) {
             return;
         }
+        dragging = true;
         setFromMouse(event.x());
         playDownSound(net.minecraft.client.Minecraft.getInstance().getSoundManager());
     }
@@ -84,6 +87,17 @@ public class DiySlider extends AbstractWidget {
         if (movable()) {
             setFromMouse(event.x());
         }
+    }
+
+    @Override
+    public void onRelease(MouseButtonEvent event) {
+        dragging = false;
+    }
+
+    @Override
+    public void setFocused(boolean focused) {
+        super.setFocused(focused);
+        if (!focused) dragging = false;
     }
 
     @Override

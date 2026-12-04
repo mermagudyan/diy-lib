@@ -27,6 +27,7 @@ public final class DiyRangeSlider extends AbstractWidget {
         this.change = change;
     }
 
+    private boolean dragging;
     private DiySliderTrack.HandleStyle handleStyle = DiySliderTrack.HandleStyle.VANILLA;
 
     public DiyRangeSlider handleStyle(DiySliderTrack.HandleStyle style) {
@@ -45,11 +46,13 @@ public final class DiyRangeSlider extends AbstractWidget {
                 getY(), getWidth(), getHeight(), !upper && isHoveredOrFocused(), movable(), handleStyle);
         DiySliderTrack.handle(g, DiySliderTrack.position(getX(), getWidth(), range.upper()),
                 getY(), getWidth(), getHeight(), upper && isHoveredOrFocused(), movable(), handleStyle);
+        DiySliderTrack.cursor(g, isHovered(), movable(), dragging);
     }
 
     @Override
     public void onClick(MouseButtonEvent event, boolean doubleClick) {
         if (!movable()) return;
+        dragging = true;
         double position = DiySliderTrack.fraction(getX(), getWidth(), event.x());
         upper = position >= (range.lower() + range.upper()) / 2;
         update(position);
@@ -58,6 +61,17 @@ public final class DiyRangeSlider extends AbstractWidget {
     @Override
     protected void onDrag(MouseButtonEvent event, double dx, double dy) {
         update(DiySliderTrack.fraction(getX(), getWidth(), event.x()));
+    }
+
+    @Override
+    public void onRelease(MouseButtonEvent event) {
+        dragging = false;
+    }
+
+    @Override
+    public void setFocused(boolean focused) {
+        super.setFocused(focused);
+        if (!focused) dragging = false;
     }
 
     @Override

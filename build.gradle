@@ -88,9 +88,10 @@ test {
 processResources {
 	def version = project.version
 	inputs.property 'version', version
+	inputs.property 'min_loader_version', project.min_loader_version
 
 	filesMatching('fabric.mod.json') {
-		expand 'version': version
+		expand 'version': version, 'min_loader_version': project.min_loader_version
 	}
 }
 
