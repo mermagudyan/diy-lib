@@ -1,5 +1,6 @@
 package dev.diylib.client.ui;
 
+import dev.diylib.api.Scrollbar;
 import dev.diylib.theme.Theme;
 import dev.diylib.theme.ThemeTokens;
 import net.minecraft.client.gui.Font;
@@ -131,6 +132,8 @@ final class DiyMenuRows {
         }
         if (scrollable() && scrollbarAlpha > 0) {
             int thumb = thumbTop();
+            boolean insideMask = mask == null || mask.contains(mx, my);
+            DiySliderTrack.verticalCursor(graphics, insideMask && scrollbarHit(mx, my), dragging());
             graphics.fill(x + width - BAR, y, x + width, y + height, theme.color(ThemeTokens.SURFACE_ALT).argb());
             graphics.fill(x + width - BAR, thumb, x + width - 1, thumb + thumbHeight(),
                     theme.color(ThemeTokens.BORDER_STRONG).withAlpha(Math.min(1, scrollbarAlpha)).argb());
@@ -155,7 +158,7 @@ final class DiyMenuRows {
     }
 
     private int maxScroll() {
-        return Math.max(0, count * rowHeight - height);
+        return Scrollbar.overflow(height, count * rowHeight);
     }
 
     private void scrollTo(int value) {
@@ -163,10 +166,10 @@ final class DiyMenuRows {
     }
 
     private int thumbHeight() {
-        return dev.diylib.api.Scrollbar.thumbHeight(height, count * rowHeight, 8);
+        return Scrollbar.thumbHeight(height, count * rowHeight, 8);
     }
 
     private int thumbTop() {
-        return y + dev.diylib.api.Scrollbar.thumbOffset(height, count * rowHeight, 8, scroll);
+        return y + Scrollbar.thumbOffset(height, count * rowHeight, 8, scroll);
     }
 }

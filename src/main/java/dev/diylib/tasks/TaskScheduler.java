@@ -82,13 +82,17 @@ public final class TaskScheduler implements AutoCloseable {
         return scheduleAt("scheduled-task", tick, TaskPriority.NORMAL, action);
     }
 
-    public TaskHandle scheduleAt(String name, long tick, TaskPriority priority, Runnable action) {
-        long delay = Math.max(0L, tick - currentTick);
-        return enqueue(name, (int) Math.min(Integer.MAX_VALUE, delay), 0, priority, action);
+    public synchronized TaskHandle scheduleAt(String name, long tick, TaskPriority priority, Runnable action) {
+        return enqueueAt(name, Math.max(currentTick, tick), 0, priority, action);
     }
 
     private synchronized TaskHandle enqueue(String name, int delayTicks, int intervalTicks,
                                             TaskPriority priority, Runnable action) {
+        return enqueueAt(name, currentTick + delayTicks, intervalTicks, priority, action);
+    }
+
+    private TaskHandle enqueueAt(String name, long tick, int intervalTicks,
+                                 TaskPriority priority, Runnable action) {
         if (stopped) throw new RejectedExecutionException("DIY task scheduler is stopped");
         Guard.notBlank(name, "task name");
         Guard.notNull(priority, "priority");
@@ -97,7 +101,7 @@ public final class TaskScheduler implements AutoCloseable {
                 nextId++,
                 sequence++,
                 name,
-                currentTick + delayTicks,
+                tick,
                 intervalTicks,
                 priority,
                 action

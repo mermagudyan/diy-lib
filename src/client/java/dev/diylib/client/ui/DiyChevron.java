@@ -15,7 +15,7 @@ public final class DiyChevron {
         double straightAt = .4;
         double bend = direction * ease(1 - opening / straightAt);
         double separation = ease((opening - straightAt) / (1 - straightAt));
-        draw(graphics, x, y, bend, separation, 1, (float) (-Math.PI / 2), color);
+        draw(graphics, x, y, bend, separation, direction, (float) (-Math.PI / 2), color);
     }
 
     private static double ease(double progress) {
@@ -24,7 +24,7 @@ public final class DiyChevron {
     }
 
     private static void draw(GuiGraphicsExtractor graphics, int x, int y, double bend,
-                             double opening, int barDirection, float rotation, int color) {
+                             double opening, double barDirection, float rotation, int color) {
         float center = (float) (1.5 + .5 * opening);
         double chevronLength = 3 * Math.hypot(1, bend);
         float length = (float) (chevronLength + (4.5 - chevronLength) * opening + .4);

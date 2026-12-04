@@ -31,6 +31,7 @@ public class DiyModal {
     private final List<AbstractWidget> buttons;
     private final Panel panel;
     private DiyOutline outline;
+    private boolean animatedHeading;
     private List<FormattedCharSequence> lines = List.of();
     private int x, y, width, height, screenWidth, screenHeight;
     private int focus = -1;
@@ -52,6 +53,10 @@ public class DiyModal {
         this.firstEnabled = firstEnabled;
         this.dismiss = dismiss;
         this.buttons = List.of(buttons);
+    }
+
+    public void animatedHeading() {
+        animatedHeading = true;
     }
 
     public DiyModal outline(DiyOutline style) {
@@ -96,7 +101,7 @@ public class DiyModal {
         panel.draw(graphics, x, y, width, height);
         if (outline != null) outline.draw(graphics, x, y, width, height);
         graphics.enableScissor(x, y, x + width, y + height);
-        DiyMenuRows.drawLabel(graphics, font, title, x + PAD, y + PAD, width - 2 * PAD,
+        DiyMenuRows.drawLabel(graphics, font, animatedHeading ? DiyAccent.heading(title.getString()) : title, x + PAD, y + PAD, width - 2 * PAD,
                 theme.color(ThemeTokens.TEXT).argb());
         int baseline = y + PAD + font.lineHeight + 1;
         for (FormattedCharSequence line : lines) {

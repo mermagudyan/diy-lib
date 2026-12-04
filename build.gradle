@@ -61,12 +61,7 @@ loom {
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	def fabricModules = ['fabric-api-base', 'fabric-key-mapping-api-v1', 'fabric-lifecycle-events-v1',
-			'fabric-resource-loader-v1', 'fabric-screen-api-v1']
-	fabricModules.each { id ->
-		implementation fabricApi.module(id, project.fabric_api_version)
-		include fabricApi.module(id, project.fabric_api_version)
-	}
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	// Optional: Cloth Config is used only for the generated settings screen.
 	// DIY Lib keeps its own config format and does not require Cloth at runtime.
@@ -95,9 +90,10 @@ test {
 processResources {
 	def version = project.version
 	inputs.property 'version', version
+	inputs.property 'min_loader_version', project.min_loader_version
 
 	filesMatching('fabric.mod.json') {
-		expand 'version': version
+		expand 'version': version, 'min_loader_version': project.min_loader_version
 	}
 }
 

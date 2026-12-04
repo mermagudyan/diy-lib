@@ -6,8 +6,10 @@ import net.minecraft.network.chat.Component;
 import java.util.*;
 
 public final class DiyAccent {
-    private static final Map<String,Component> LABELS=new LinkedHashMap<>(32,0.75f,true){
-        @Override protected boolean removeEldestEntry(Map.Entry<String,Component> entry){return size()>128;}
+    private record LabelFrame(String text, int first, int last, long millis) {}
+
+    private static final Map<LabelFrame,Component> LABELS=new LinkedHashMap<>(32,0.75f,true){
+        @Override protected boolean removeEldestEntry(Map.Entry<LabelFrame,Component> entry){return size()>128;}
     };
     public static int mix(int first, int last, float progress) {
         return DiyColorMath.mix(first, last, progress);
@@ -18,15 +20,15 @@ public final class DiyAccent {
     }
     public static Component conflictText(String value){return animated(value,0xFFF39A95,0xFFDA757D);}
     private static synchronized Component animated(String value,int a,int b){
-        long phase=(System.currentTimeMillis()/80)%64;
-        String key=value+":"+a+":"+b+":"+phase;
+        long millis = DiyColorMath.textSampleTime(java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()));
+        var key = new LabelFrame(value, a, b, millis);
         return LABELS.computeIfAbsent(key,k->{
             var result=Component.empty();
             int[] points=value.codePoints().toArray();
             for(int i=0;i<points.length;i++){
                 float position = points.length <= 1 ? 0 : i / (float)(points.length - 1);
-                float wave = DiyColorMath.wave(phase * 80, position);
-                float blend = DiyColorMath.borderBlend(phase * 80, position / 2.0);
+                float wave = DiyColorMath.wave(millis, position);
+                float blend = DiyColorMath.borderBlend(millis, position / 2.0);
                 int color = mix(tone(a, (wave - .5f) * .48f),
                         tone(b, (wave - .5f) * .48f), blend) & 0xFFFFFF;
                 result.append(Component.literal(new String(Character.toChars(points[i]))).withStyle(style->style.withColor(color)));
@@ -77,6 +79,11 @@ public final class DiyAccent {
             result.append(Component.literal(Character.toString(points[i])).withStyle(style -> style.withColor(color)));
         }
         return result;
+    }
+
+    public static Component heading(String text) {
+        int gold = 0xFFE8BE68;
+        return animated(text, tone(gold, -.18f), tone(gold, .26f));
     }
 
     public static Component monochrome(String text, int color) {
