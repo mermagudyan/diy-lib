@@ -4,8 +4,9 @@ import dev.diylib.Diy;
 import dev.diylib.theme.Theme;
 import dev.diylib.theme.ThemeJson;
 import com.google.gson.JsonParser;
-import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
-import net.minecraft.resources.Identifier;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
@@ -17,16 +18,17 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-final class DiyThemeResources extends SimplePreparableReloadListener<DiyThemeResources.Themes> {
+final class DiyThemeResources extends SimplePreparableReloadListener<DiyThemeResources.Themes> implements IdentifiableResourceReloadListener {
     private static final String DIRECTORY = "diylib/themes";
     private boolean firstReload = true;
 
     record Themes(Map<String, Theme> loaded, Set<String> invalid) {}
 
     static void register() {
-        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(
-                Identifier.fromNamespaceAndPath("diylib", "themes"), new DiyThemeResources());
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new DiyThemeResources());
     }
+
+    @Override public ResourceLocation getFabricId() { return new ResourceLocation("diylib", "themes"); }
 
     @Override
     protected Themes prepare(ResourceManager resources, ProfilerFiller profiler) {
@@ -35,7 +37,7 @@ final class DiyThemeResources extends SimplePreparableReloadListener<DiyThemeRes
         resources.listResources(DIRECTORY, id -> id.getPath().endsWith(".json")).entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(entry -> {
-                    Identifier location = entry.getKey();
+                    ResourceLocation location = entry.getKey();
                     var resource = entry.getValue();
                     String path = location.getPath();
                     String id = location.getNamespace() + ":" + path.substring(DIRECTORY.length() + 1, path.length() - 5);
@@ -61,5 +63,6 @@ final class DiyThemeResources extends SimplePreparableReloadListener<DiyThemeRes
         String preferredId = firstReload ? Diy.config().get("diylib").getString("ui.theme", null) : null;
         Diy.themes().replaceResourceThemes(themes.loaded(), themes.invalid(), preferredId);
         firstReload = false;
+        dev.diylib.client.ui.DiyBlur.reset();
     }
 }

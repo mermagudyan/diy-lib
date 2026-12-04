@@ -3,11 +3,11 @@ package dev.diylib.client.ui;
 import dev.diylib.theme.ThemeTokens;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.diylib.client.input.KeyEvent;
+import dev.diylib.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class DiyButton extends AbstractWidget {
@@ -45,7 +45,7 @@ public final class DiyButton extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         var theme = DiyRenderer.theme();
         DiyOutline outline = selected && normal == null ? DiyOutline.solid(theme.color(ThemeTokens.ACCENT).argb()) : normal;
         DiyControlSkin.button(graphics, getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(), outline, focus);
@@ -54,12 +54,13 @@ public final class DiyButton extends AbstractWidget {
         String label = DiyRenderer.clip(getMessage().getString(), getWidth() - 8);
         int textX = getX() + (getWidth() - font.width(label)) / 2;
         int textY = getY() + (getHeight() - font.lineHeight) / 2 + 1;
-        graphics.text(font, label, textX, textY, foreground, false);
-        handleCursor(graphics);
+        graphics.drawString(font, label, textX, textY, foreground, false);
+        if (isHovered()) LegacyCursor.request(active ? org.lwjgl.glfw.GLFW.GLFW_HAND_CURSOR : org.lwjgl.glfw.GLFW.GLFW_ARROW_CURSOR);
     }
 
     @Override
-    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+    public void onClick(double x, double y) {
+        var event = new MouseButtonEvent(x, y, 0);
         if (active) {
             playDownSound(net.minecraft.client.Minecraft.getInstance().getSoundManager());
             action.run();
@@ -67,7 +68,8 @@ public final class DiyButton extends AbstractWidget {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        var event = new KeyEvent(keyCode, scanCode, modifiers);
         if (!active) {
             return false;
         }

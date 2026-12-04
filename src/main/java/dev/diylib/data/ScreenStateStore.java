@@ -1,7 +1,7 @@
 package dev.diylib.data;
 
 import dev.diylib.cache.LruCache;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public final class ScreenStateStore {
     public record State(String tab, int scroll) {
@@ -12,17 +12,17 @@ public final class ScreenStateStore {
         }
     }
 
-    private final LruCache<Identifier, State> states;
+    private final LruCache<ResourceLocation, State> states;
 
     public ScreenStateStore(int capacity) {
         states = LruCache.of("screen-state", capacity);
     }
 
-    public State restore(Identifier screen, State fallback) {
+    public State restore(ResourceLocation screen, State fallback) {
         return states.get(screen, fallback);
     }
 
-    public void save(Identifier screen, State state) {
+    public void save(ResourceLocation screen, State state) {
         states.put(screen, state);
     }
 }

@@ -1,10 +1,12 @@
 package dev.diylib.client.ui;
 
+import dev.diylib.math.DiyMath;
+
 import dev.diylib.animation.RetargetableValue;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.diylib.client.input.KeyEvent;
+import dev.diylib.client.input.MouseButtonEvent;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -45,7 +47,7 @@ public final class DiyUiLayers {
 
     @FunctionalInterface
     public interface Layer {
-        void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta);
+        void draw(GuiGraphics graphics, int mouseX, int mouseY, float delta);
         default boolean visible() { return true; }
         default boolean click(MouseButtonEvent event, boolean doubleClick) { return false; }
         default boolean release(MouseButtonEvent event) { return false; }
@@ -113,7 +115,7 @@ public final class DiyUiLayers {
                       Group group, long order, HoverPriority hover) {
             this.layer = Objects.requireNonNull(layer);
             this.bounds = bounds;
-            this.hoverDim = Math.clamp(hoverDim, 0, 1);
+            this.hoverDim = DiyMath.clamp(hoverDim, 0, 1);
             this.group = group;
             this.order = order;
             this.hover = hover;
@@ -318,7 +320,7 @@ public final class DiyUiLayers {
         if (changed) entries.sort(BY_PRIORITY);
     }
 
-    public void draw(Plane plane, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void draw(Plane plane, GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         var planeLayers = layers.get(plane);
         long now = System.nanoTime();
         // use one frame timestamp for all priority animations
@@ -330,7 +332,8 @@ public final class DiyUiLayers {
         }
         final int pointerX = mouseX, pointerY = mouseY;
         Entry hovered = null;
-        for (Entry entry : planeLayers.reversed()) {
+        for (int layer = planeLayers.size() - 1; layer >= 0; layer--) {
+            Entry entry = planeLayers.get(layer);
             var area = entry.visibleBounds();
             if (entry.layer.visible() && area != null && area.contains(mouseX, mouseY)) {
                 hovered = entry;
@@ -359,23 +362,35 @@ public final class DiyUiLayers {
         }
     }
 
-    public static void dim(GuiGraphicsExtractor graphics, Area area, double opacity) {
-        int alpha = (int) Math.round(255 * Math.clamp(opacity, 0, 1));
+    public static void dim(GuiGraphics graphics, Area area, double opacity) {
+        int alpha = (int) Math.round(255 * DiyMath.clamp(opacity, 0, 1));
         if (alpha > 0) graphics.fill(area.x(), area.y(), area.right(), area.bottom(), alpha << 24);
     }
 
-    public static void drawLayer(GuiGraphicsExtractor graphics, Runnable draw) {
-        graphics.nextStratum();
-        draw.run();
+    public static void drawLayer(GuiGraphics graphics, Runnable draw) {
+        graphics.flush();
+        // legacy gui items write depth even when their layer is covered by a later panel
+        com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,
+                net.minecraft.client.Minecraft.ON_OSX);
+        var pose = graphics.pose();
+        pose.pushPose();
+        // Batched labels and vanilla item models must also sort behind the modal.
+        pose.translate(0, 0, 200);
+        try {
+            draw.run();
+        } finally {
+            try { graphics.flush(); }
+            finally { pose.popPose(); }
+        }
     }
 
-    public static void drawTile(GuiGraphicsExtractor graphics, Area area, Runnable draw) {
-        if (area.width() > 0 && area.height() > 0) drawLayer(graphics, () -> clip(graphics, area, draw));
+    public static void drawTile(GuiGraphics graphics, Area area, Runnable draw) {
+        clip(graphics, area, () -> drawLayer(graphics, draw));
     }
 
     // keep the content in its final layout and move only the clip edges
     public static Area revealFrom(Area bounds, Area origin, double progress) {
-        double fraction = Double.isNaN(progress) ? 0 : Math.clamp(progress, 0, 1);
+        double fraction = Double.isNaN(progress) ? 0 : DiyMath.clamp(progress, 0, 1);
         if (fraction == 1) return bounds;
         int left = revealEdge(origin.x(), bounds.x(), bounds.x(), bounds.right(), fraction);
         int top = revealEdge(origin.y(), bounds.y(), bounds.y(), bounds.bottom(), fraction);
@@ -385,22 +400,24 @@ public final class DiyUiLayers {
     }
 
     private static int revealEdge(int start, int end, int low, int high, double fraction) {
-        int clipped = Math.clamp(start, low, high);
+        int clipped = DiyMath.clamp(start, low, high);
         return (int) Math.round(clipped + (end - (double) clipped) * fraction);
     }
 
     public static Area verticalReveal(Area bounds, boolean upwards, double progress) {
-        double fraction = Math.clamp(progress, 0, 1);
+        double fraction = DiyMath.clamp(progress, 0, 1);
         int shown = (int) Math.floor(bounds.height() * fraction);
         return new Area(bounds.x(), upwards ? bounds.bottom() - shown : bounds.y(), bounds.width(), shown);
     }
 
-    public static void clip(GuiGraphicsExtractor graphics, Area area, Runnable draw) {
+    public static void clip(GuiGraphics graphics, Area area, Runnable draw) {
         if (area.width() == 0 || area.height() == 0) return;
+        graphics.flush();
         graphics.enableScissor(area.x(), area.y(), area.right(), area.bottom());
         try {
             draw.run();
         } finally {
+            graphics.flush();
             graphics.disableScissor();
         }
     }
@@ -482,21 +499,23 @@ public final class DiyUiLayers {
     public boolean key(KeyEvent event) { return dispatch(entry -> entry.layer.key(event)); }
 
     private record WidgetLayer(AbstractWidget widget) implements Layer {
-        @Override public void draw(GuiGraphicsExtractor g, int x, int y, float delta) {
-            widget.extractRenderState(g, x, y, delta);
+        @Override public void draw(GuiGraphics g, int x, int y, float delta) {
+            widget.render(g, x, y, delta);
         }
         @Override public boolean visible() { return widget.visible; }
-        @Override public boolean click(MouseButtonEvent event, boolean doubleClick) { return widget.mouseClicked(event, doubleClick); }
-        @Override public boolean release(MouseButtonEvent event) { return widget.mouseReleased(event); }
-        @Override public boolean drag(MouseButtonEvent event, double dx, double dy) { return widget.mouseDragged(event, dx, dy); }
-        @Override public boolean scroll(double x, double y, double amount) { return widget.mouseScrolled(x, y, 0, amount); }
-        @Override public boolean key(KeyEvent event) { return widget.isFocused() && widget.keyPressed(event); }
+        @Override public boolean click(MouseButtonEvent event, boolean doubleClick) { return widget.mouseClicked(event.x(), event.y(), event.button()); }
+        @Override public boolean release(MouseButtonEvent event) { return widget.mouseReleased(event.x(), event.y(), event.button()); }
+        @Override public boolean drag(MouseButtonEvent event, double dx, double dy) { return widget.mouseDragged(event.x(), event.y(), event.button(), dx, dy); }
+        @Override public boolean scroll(double x, double y, double amount) { return widget.mouseScrolled(x, y, amount); }
+        @Override public boolean key(KeyEvent event) { return widget.isFocused() && widget.keyPressed(event.key(), event.scanCode(), event.modifiers()); }
     }
 
     private boolean dispatch(Predicate<Entry> input) {
         for (int i = PLANES.length - 1; i >= 0; i--) {
             Plane plane = PLANES[i];
-            for (Entry entry : layers.get(plane).reversed()) {
+            var planeLayers = layers.get(plane);
+            for (int layer = planeLayers.size() - 1; layer >= 0; layer--) {
+                Entry entry = planeLayers.get(layer);
                 // modal layers consume input even when they do not handle it
                 if (entry.visible() && (input.test(entry) || plane == Plane.MODAL)) return true;
             }

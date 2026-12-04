@@ -1,5 +1,7 @@
 package dev.diylib.tasks;
 
+import dev.diylib.math.DiyMath;
+
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -42,7 +44,7 @@ public final class SynchronBondage {
         if (requestedWorkers < 1) throw new IllegalArgumentException("Worker count must be positive");
         int available = Runtime.getRuntime().availableProcessors();
         int withoutReserved = Math.max(1, available - cpuReserve);
-        return Math.clamp(withoutReserved - work.cpuDemand(), 1, requestedWorkers);
+        return DiyMath.clamp(withoutReserved - work.cpuDemand(), 1, requestedWorkers);
     }
 
     public static final class Revision {

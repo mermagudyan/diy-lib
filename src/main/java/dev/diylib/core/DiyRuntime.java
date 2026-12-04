@@ -92,7 +92,16 @@ public final class DiyRuntime {
             try {
                 lifecycle.stop();
             } catch (RuntimeException stopError) {
+                error.addSuppressed(stopError);
                 log.error("Cleanup after failed boot also failed", stopError);
+            }
+            if (stopping.compareAndSet(false, true)) {
+                try {
+                    releaseResources();
+                } catch (RuntimeException cleanupError) {
+                    error.addSuppressed(cleanupError);
+                    log.error("Resource release after failed boot also failed", cleanupError);
+                }
             }
             throw error;
         }
@@ -121,15 +130,19 @@ public final class DiyRuntime {
             } catch (RuntimeException error) {
                 log.error("Could not save configs during shutdown", error);
             }
-            tasks.shutdown();
-            animations.clear();
-            scopes.closeAll();
-            caches.invalidateAll();
-            events.clear();
-            services.clear();
-            capabilities.clear();
+            releaseResources();
             log.info("DIY Lib stopped after {} ms", uptimeMillis());
         }
+    }
+
+    private void releaseResources() {
+        tasks.shutdown();
+        animations.clear();
+        scopes.closeAll();
+        caches.invalidateAll();
+        events.clear();
+        services.clear();
+        capabilities.clear();
     }
 
     public long uptimeMillis() {

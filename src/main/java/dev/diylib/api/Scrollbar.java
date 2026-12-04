@@ -1,5 +1,7 @@
 package dev.diylib.api;
 
+import dev.diylib.math.DiyMath;
+
 public final class Scrollbar {
     private Scrollbar() {}
 
@@ -17,6 +19,6 @@ public final class Scrollbar {
         int range = overflow(viewport, content);
         if (range == 0) return 0;
         int travel = viewport - thumbHeight(viewport, content, minimum);
-        return (int) ((long) Math.clamp(value, 0, range) * travel / range);
+        return (int) ((long) DiyMath.clamp(value, 0, range) * travel / range);
     }
 }

@@ -1,11 +1,13 @@
 package dev.diylib.client.ui;
 
+import dev.diylib.math.DiyMath;
+
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.diylib.client.input.KeyEvent;
+import dev.diylib.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.DoubleConsumer;
@@ -53,6 +55,7 @@ public class DiySlider extends AbstractWidget {
         this.value = normalize(value);
     }
 
+    private boolean dragging;
     private DiySliderTrack.HandleStyle handleStyle = DiySliderTrack.HandleStyle.VANILLA;
 
     public DiySlider handleStyle(DiySliderTrack.HandleStyle style) {
@@ -65,29 +68,44 @@ public class DiySlider extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         DiySliderTrack.draw(graphics, DiyRenderer.font(), getX(), getY(), getWidth(), getHeight(),
                 ratio(), display.apply(value), isHoveredOrFocused(), movable(), handleStyle);
+        DiySliderTrack.cursor(graphics, isHovered(), movable(), dragging);
     }
 
     @Override
-    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+    public void onClick(double x, double y) {
+        var event = new MouseButtonEvent(x, y, 0);
         if (!movable()) {
             return;
         }
+        dragging = true;
         setFromMouse(event.x());
         playDownSound(net.minecraft.client.Minecraft.getInstance().getSoundManager());
     }
 
     @Override
-    protected void onDrag(MouseButtonEvent event, double dragX, double dragY) {
+    protected void onDrag(double x, double y, double dragX, double dragY) {
         if (movable()) {
-            setFromMouse(event.x());
+            setFromMouse(x);
         }
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public void onRelease(double x, double y) {
+        dragging = false;
+    }
+
+    @Override
+    public void setFocused(boolean focused) {
+        super.setFocused(focused);
+        if (!focused) dragging = false;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        var event = new KeyEvent(keyCode, scanCode, modifiers);
         if (!movable()) return false;
         int key = event.key();
         if (key == InputConstants.KEY_LEFT) {
@@ -121,7 +139,7 @@ public class DiySlider extends AbstractWidget {
     }
 
     private double normalize(double candidate) {
-        return Math.clamp(snap ? Math.round(candidate) : candidate, min, max);
+        return DiyMath.clamp(snap ? Math.round(candidate) : candidate, min, max);
     }
 
     @Override

@@ -2,11 +2,13 @@ package dev.diylib.client.render;
 
 import dev.diylib.core.log.DiyLog;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.color.block.BlockTintSource;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import dev.diylib.client.mixin.BlockColorsAccessor;
+import net.minecraft.client.color.block.BlockColor;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -25,10 +27,12 @@ public final class DiyBlockColors {
 
     private DiyBlockColors() {}
 
-    public static List<BlockTintSource> sources(BlockState state) {
+    public static List<BlockColor> sources(BlockState state) {
         var client = Minecraft.getInstance();
         var colors = client == null ? null : client.getBlockColors();
-        return colors == null ? List.of() : colors.getTintSources(state);
+        if (colors == null) return List.of();
+        var source = ((BlockColorsAccessor) colors).diy$getBlockColors().byId(BuiltInRegistries.BLOCK.getId(state.getBlock()));
+        return source == null ? List.of() : List.of(source);
     }
 
     public static void recordBiomeColor(java.util.Map<String, Integer> colors, String id,
@@ -42,13 +46,13 @@ public final class DiyBlockColors {
     }
 
     // sample on the thread that owns the level being read
-    public static int sample(List<BlockTintSource> sources, BlockState state, BlockGetter world, BlockPos pos) {
+    public static int sample(List<BlockColor> sources, BlockState state, BlockGetter world, BlockPos pos) {
         if (sources.isEmpty()) return NO_TINT;
         BlockAndTintGetter view = world instanceof BlockAndTintGetter client ? client
                 : world instanceof LevelReader level ? new BiomeView(level) : null;
         for (var source : sources) {
             try {
-                int color = view == null ? source.color(state) : source.colorInWorld(state, view, pos);
+                int color = source.getColor(state, view, view == null ? null : pos, 0);
                 if (color != -1)
                     return 0xFF000000 | color;
             } catch (RuntimeException error) {
@@ -64,11 +68,11 @@ public final class DiyBlockColors {
             return resolver.getColor(level.getBiome(pos).value(), pos.getX(), pos.getZ());
         }
 
-        @Override public CardinalLighting cardinalLighting() { return CardinalLighting.DEFAULT; }
+        @Override public float getShade(Direction direction, boolean shade) { return 1.0f; }
         @Override public LevelLightEngine getLightEngine() { return level.getLightEngine(); }
 
         @Override public int getHeight() { return level.getHeight(); }
-        @Override public int getMinY() { return level.getMinY(); }
+        @Override public int getMinBuildHeight() { return level.getMinBuildHeight(); }
         @Override public BlockState getBlockState(BlockPos pos) { return level.getBlockState(pos); }
         @Override public FluidState getFluidState(BlockPos pos) { return level.getFluidState(pos); }
         @Override public BlockEntity getBlockEntity(BlockPos pos) { return level.getBlockEntity(pos); }

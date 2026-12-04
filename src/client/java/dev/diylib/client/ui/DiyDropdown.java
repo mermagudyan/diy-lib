@@ -1,16 +1,18 @@
 package dev.diylib.client.ui;
 
+import dev.diylib.math.DiyMath;
+
 import dev.diylib.animation.RetargetableValue;
 import dev.diylib.theme.Theme;
 import dev.diylib.theme.ThemeTokens;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.diylib.client.input.KeyEvent;
+import dev.diylib.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -21,7 +23,7 @@ import java.util.function.Supplier;
 public class DiyDropdown extends AbstractWidget {
     @FunctionalInterface
     public interface OptionIcon {
-        void draw(GuiGraphicsExtractor graphics, int option, int x, int y);
+        void draw(GuiGraphics graphics, int option, int x, int y);
     }
 
     private static final long OPEN_NANOS = 250_000_000;
@@ -155,12 +157,14 @@ public class DiyDropdown extends AbstractWidget {
     }
 
     @Override
-    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+    public void onClick(double x, double y) {
+        var event = new MouseButtonEvent(x, y, 0);
         if (isMouseOver(event.x(), event.y())) toggle();
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        var event = new KeyEvent(keyCode, scanCode, modifiers);
         if (open && event.isEscape()) {
             close();
             return true;
@@ -181,11 +185,11 @@ public class DiyDropdown extends AbstractWidget {
         }
         if (open && !options.isEmpty() && (event.isUp() || event.isDown())) {
             int next = focused + (event.isDown() ? 1 : -1);
-            focused = Math.clamp(next, 0, options.size() - 1);
+            focused = DiyMath.clamp(next, 0, options.size() - 1);
             revealFocus = true;
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(event.key(), event.scanCode(), event.modifiers());
     }
 
     private void pick(int index) {
@@ -296,12 +300,12 @@ public class DiyDropdown extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         double progress = openingProgress();
         if (!open && progress == 0) {
             int below = popupViewport != null ? Integer.MAX_VALUE
-                    : belowHint >= 0 ? Math.min(belowHint, graphics.guiHeight() - getBottom())
-                    : graphics.guiHeight() - getBottom();
+                    : belowHint >= 0 ? Math.min(belowHint, graphics.guiHeight() - (getY() + getHeight()))
+                    : graphics.guiHeight() - (getY() + getHeight());
             layoutPopup(below);
         }
         var anchor = visibleAnchor();
@@ -316,7 +320,7 @@ public class DiyDropdown extends AbstractWidget {
                 || !options.isEmpty() && layoutPopup(Integer.MAX_VALUE).height() == 0;
     }
 
-    private void clipAnchor(GuiGraphicsExtractor graphics, DiyUiLayers.Area anchor, boolean joined, double progress) {
+    private void clipAnchor(GuiGraphics graphics, DiyUiLayers.Area anchor, boolean joined, double progress) {
         if (popupViewport == null) drawAnchor(graphics, joined, progress);
         else DiyUiLayers.clip(graphics, anchor, () -> drawAnchor(graphics, joined, progress));
     }
@@ -326,9 +330,9 @@ public class DiyDropdown extends AbstractWidget {
                 ? ThemeTokens.BORDER_STRONG : ThemeTokens.BORDER).argb();
     }
 
-    private void drawAnchor(GuiGraphicsExtractor graphics, boolean joined, double progress) {
+    private void drawAnchor(GuiGraphics graphics, boolean joined, double progress) {
         Theme theme = theme();
-        int x = getX(), y = getY(), right = getRight(), bottom = getBottom();
+        int x = getX(), y = getY(), right = x + getWidth(), bottom = y + getHeight();
         boolean highlighted = open || isHoveredOrFocused() || progress > 0;
         graphics.fill(x, y, right, bottom,
                 theme.color(highlighted ? ThemeTokens.SURFACE_HOVER : ThemeTokens.SURFACE_ALT).argb());
@@ -353,15 +357,14 @@ public class DiyDropdown extends AbstractWidget {
         }
     }
 
-    public void drawPopup(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int availableBelow, float alpha) {
+    public void drawPopup(GuiGraphics graphics, int mouseX, int mouseY, int availableBelow, float alpha) {
         belowHint = Math.max(0, availableBelow);
         if (isPopupVisible()) {
-            graphics.nextStratum();
-            drawInLayer(graphics, mouseX, mouseY, availableBelow, alpha);
+            DiyUiLayers.drawLayer(graphics, () -> drawInLayer(graphics, mouseX, mouseY, availableBelow, alpha));
         }
     }
 
-    void drawInLayer(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int availableBelow, float alpha) {
+    void drawInLayer(GuiGraphics graphics, int mouseX, int mouseY, int availableBelow, float alpha) {
         if (!isPopupVisible()) return;
         var bounds = layoutPopup(availableBelow);
         double progress = openingProgress();
@@ -387,12 +390,12 @@ public class DiyDropdown extends AbstractWidget {
         if (outline == null && frame.width() > 2) graphics.fill(frame.x() + 1, edge, frame.right() - 1, edge + 1, leading);
     }
 
-    private void drawOutline(GuiGraphicsExtractor graphics, DiyUiLayers.Area area, int fallback) {
+    private void drawOutline(GuiGraphics graphics, DiyUiLayers.Area area, int fallback) {
         if (outline != null) outline.draw(graphics, area.x(), area.y(), area.width(), area.height());
-        else graphics.outline(area.x(), area.y(), area.width(), area.height(), fallback);
+        else graphics.renderOutline(area.x(), area.y(), area.width(), area.height(), fallback);
     }
 
-    private void drawOption(GuiGraphicsExtractor graphics, int index, int x, int y, int width, int color) {
+    private void drawOption(GuiGraphics graphics, int index, int x, int y, int width, int color) {
         if (optionIcons != null && width >= 22) {
             optionIcons.draw(graphics, index, x, y + Math.max(0, (popupRowHeight - 16) / 2));
             x += 20;

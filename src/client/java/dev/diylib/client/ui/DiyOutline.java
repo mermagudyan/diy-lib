@@ -1,6 +1,6 @@
 package dev.diylib.client.ui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.Objects;
 
@@ -8,12 +8,12 @@ import java.util.Objects;
 public interface DiyOutline {
     enum Mode { STROKE, UNDERLAY }
 
-    void draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height);
+    void draw(GuiGraphics graphics, int x, int y, int width, int height);
 
     default Mode mode() { return Mode.STROKE; }
 
     static DiyOutline solid(int argb) {
-        return (g, x, y, width, height) -> g.outline(x, y, width, height, argb);
+        return (g, x, y, width, height) -> g.renderOutline(x, y, width, height, argb);
     }
 
     static DiyOutline solid(int argb, Mode mode) {
@@ -36,7 +36,7 @@ public interface DiyOutline {
         return new DiyOutline() {
             @Override public Mode mode() { return Mode.UNDERLAY; }
 
-            @Override public void draw(GuiGraphicsExtractor g, int x, int y, int width, int height) {
+            @Override public void draw(GuiGraphics g, int x, int y, int width, int height) {
                 painter.draw(g, x, y, width, height);
             }
         };

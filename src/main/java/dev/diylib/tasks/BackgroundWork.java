@@ -1,5 +1,7 @@
 package dev.diylib.tasks;
 
+import dev.diylib.math.DiyMath;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -29,7 +31,7 @@ public final class BackgroundWork implements AutoCloseable {
 
     public static BackgroundWork defaults() {
         int available = Runtime.getRuntime().availableProcessors();
-        return new BackgroundWork(Math.clamp((available - 2) / 2, 1, 4), 2, 128);
+        return new BackgroundWork(DiyMath.clamp((available - 2) / 2, 1, 4), 2, 128);
     }
 
     public void setParallelism(Lane lane, int threads) {
@@ -88,7 +90,7 @@ public final class BackgroundWork implements AutoCloseable {
         private Pool(String name, int threads, int queueCapacity) {
             this.capacity = threads;
             this.queueCapacity = queueCapacity;
-            var factory = Thread.ofPlatform().daemon().priority(Thread.MIN_PRIORITY).name(name, 0).factory();
+            var factory = DiyThreads.daemonFactory(name, Thread.MIN_PRIORITY);
             executor = new ThreadPoolExecutor(threads, threads, 15, TimeUnit.SECONDS,
                     new LinkedBlockingQueue<>(), factory);
             executor.allowCoreThreadTimeOut(true);
@@ -118,12 +120,20 @@ public final class BackgroundWork implements AutoCloseable {
         }
 
         // revisit busy owners after peers and keep capacity for peers already waiting
+        private java.util.Map.Entry<String, ArrayDeque<Job<?>>> removeFirstOwner() {
+            var owners = waiting.entrySet().iterator();
+            var first = owners.next();
+            var snapshot = new java.util.AbstractMap.SimpleImmutableEntry<>(first);
+            owners.remove();
+            return snapshot;
+        }
+
         private void dispatch() {
             while (!closed && !waiting.isEmpty() && leased < capacity) {
-                var entry = waiting.pollFirstEntry();
+                var entry = removeFirstOwner();
                 if (!waiting.isEmpty() && Objects.equals(entry.getKey(), lastOwner)) {
                     waiting.put(entry.getKey(), entry.getValue());
-                    entry = waiting.pollFirstEntry();
+                    entry = removeFirstOwner();
                 }
                 var lane = entry.getValue();
                 var job = lane.removeFirst();

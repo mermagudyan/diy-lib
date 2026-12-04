@@ -1,10 +1,12 @@
 package dev.diylib.client.ui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.diylib.math.DiyMath;
+
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.diylib.client.input.KeyEvent;
+import dev.diylib.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.Consumer;
@@ -27,6 +29,7 @@ public final class DiyRangeSlider extends AbstractWidget {
         this.change = change;
     }
 
+    private boolean dragging;
     private DiySliderTrack.HandleStyle handleStyle = DiySliderTrack.HandleStyle.VANILLA;
 
     public DiyRangeSlider handleStyle(DiySliderTrack.HandleStyle style) {
@@ -39,29 +42,45 @@ public final class DiyRangeSlider extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+    protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
         DiySliderTrack.line(g, getX(), getY(), getWidth(), getHeight(), range.lower(), range.upper(), movable());
         DiySliderTrack.handle(g, DiySliderTrack.position(getX(), getWidth(), range.lower()),
                 getY(), getWidth(), getHeight(), !upper && isHoveredOrFocused(), movable(), handleStyle);
         DiySliderTrack.handle(g, DiySliderTrack.position(getX(), getWidth(), range.upper()),
                 getY(), getWidth(), getHeight(), upper && isHoveredOrFocused(), movable(), handleStyle);
+        DiySliderTrack.cursor(g, isHovered(), movable(), dragging);
     }
 
     @Override
-    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+    public void onClick(double x, double y) {
+        var event = new MouseButtonEvent(x, y, 0);
         if (!movable()) return;
+        dragging = true;
         double position = DiySliderTrack.fraction(getX(), getWidth(), event.x());
         upper = position >= (range.lower() + range.upper()) / 2;
         update(position);
     }
 
     @Override
-    protected void onDrag(MouseButtonEvent event, double dx, double dy) {
+    protected void onDrag(double x, double y, double dx, double dy) {
+        var event = new MouseButtonEvent(x, y, 0);
         update(DiySliderTrack.fraction(getX(), getWidth(), event.x()));
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public void onRelease(double x, double y) {
+        dragging = false;
+    }
+
+    @Override
+    public void setFocused(boolean focused) {
+        super.setFocused(focused);
+        if (!focused) dragging = false;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        var event = new KeyEvent(keyCode, scanCode, modifiers);
         if (!movable()) return false;
         if (event.isSelection()) {
             upper = !upper;
@@ -76,8 +95,8 @@ public final class DiyRangeSlider extends AbstractWidget {
 
     private void update(double value) {
         if (!movable()) return;
-        Range next = upper ? new Range(range.lower(), Math.clamp(value, range.lower(), 1))
-                : new Range(Math.clamp(value, 0, range.upper()), range.upper());
+        Range next = upper ? new Range(range.lower(), DiyMath.clamp(value, range.lower(), 1))
+                : new Range(DiyMath.clamp(value, 0, range.upper()), range.upper());
         if (!range.equals(next)) {
             range = next;
             change.accept(next);

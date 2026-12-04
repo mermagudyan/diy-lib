@@ -3,11 +3,11 @@ package dev.diylib.core.capability;
 import dev.diylib.core.error.DiyErrorCode;
 import dev.diylib.core.error.DiyException;
 import dev.diylib.core.error.Guard;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 
-public record CapabilityKey<T>(Identifier id, Class<T> type) {
+public record CapabilityKey<T>(ResourceLocation id, Class<T> type) {
     public CapabilityKey {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(type, "type");
@@ -16,7 +16,7 @@ public record CapabilityKey<T>(Identifier id, Class<T> type) {
     public static <T> CapabilityKey<T> of(String namespace, String path, Class<T> type) {
         Guard.notBlank(namespace, "namespace");
         Guard.notBlank(path, "path");
-        return new CapabilityKey<>(Identifier.fromNamespaceAndPath(namespace, path), type);
+        return new CapabilityKey<>(new ResourceLocation(namespace, path), type);
     }
 
     public static <T> CapabilityKey<T> of(String id, Class<T> type) {

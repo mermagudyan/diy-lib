@@ -5,7 +5,7 @@ import dev.diylib.core.error.DiyException;
 import dev.diylib.core.error.Guard;
 import dev.diylib.core.event.Subscription;
 import dev.diylib.core.log.DiyLog;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collections;
 import java.util.Map;
@@ -18,8 +18,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class CapabilityRegistry {
-    private final Map<Identifier, Entry<?>> entries = new ConcurrentHashMap<>();
-    private final CopyOnWriteArrayList<Consumer<Identifier>> changeListeners = new CopyOnWriteArrayList<>();
+    private final Map<ResourceLocation, Entry<?>> entries = new ConcurrentHashMap<>();
+    private final CopyOnWriteArrayList<Consumer<ResourceLocation>> changeListeners = new CopyOnWriteArrayList<>();
     private final DiyLog log;
 
     public CapabilityRegistry(DiyLog log) {
@@ -98,7 +98,7 @@ public final class CapabilityRegistry {
         return Optional.ofNullable(key.type().cast(removed.peek()));
     }
 
-    public Set<Identifier> ids() {
+    public Set<ResourceLocation> ids() {
         return Collections.unmodifiableSet(entries.keySet());
     }
 
@@ -106,7 +106,7 @@ public final class CapabilityRegistry {
         return entries.size();
     }
 
-    public Subscription onChange(Consumer<Identifier> listener) {
+    public Subscription onChange(Consumer<ResourceLocation> listener) {
         Guard.notNull(listener, "listener");
         changeListeners.add(listener);
         return new Subscription() {
@@ -127,8 +127,8 @@ public final class CapabilityRegistry {
         };
     }
 
-    private void notifyChanged(Identifier id) {
-        for (Consumer<Identifier> listener : changeListeners) {
+    private void notifyChanged(ResourceLocation id) {
+        for (Consumer<ResourceLocation> listener : changeListeners) {
             try {
                 listener.accept(id);
             } catch (RuntimeException error) {

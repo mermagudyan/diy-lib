@@ -7,13 +7,13 @@ import dev.diylib.client.ui.PlitkiTest;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
+import net.minecraft.client.gui.screens.controls.KeyBindsScreen;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -31,10 +31,12 @@ public final class DiyLibClient implements ClientModInitializer {
                 return;
             }
             Diy.runtime().tick();
-            Diy.animations().tick(client.getDeltaTracker().getGameTimeDeltaTicks() / 20.0);
+            Diy.animations().tick(client.getDeltaFrameTime() / 20.0);
         });
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            dev.diylib.client.ui.LegacyCursor.close();
+            dev.diylib.client.ui.DiyBlur.reset();
             if (Diy.isInstalled()) {
                 Diy.runtime().shutdown();
             }
@@ -55,11 +57,10 @@ public final class DiyLibClient implements ClientModInitializer {
             if (screen instanceof KeyBindsScreen) {
                 return;
             }
-            ScreenKeyboardEvents.allowKeyPress(screen).register((current, event) ->
-                    !event.hasAltDown() || !event.hasShiftDown()
-                            || allowShortcut(client, shortcuts, mapping -> mapping.matches(event)));
-            ScreenMouseEvents.allowMouseClick(screen).register((current, event) ->
-                    !modifiersDown(client) || allowShortcut(client, shortcuts, mapping -> mapping.matchesMouse(event)));
+            ScreenKeyboardEvents.allowKeyPress(screen).register((current, key, scan, modifiers) ->
+                    !modifiersDown(client) || allowShortcut(client, shortcuts, mapping -> mapping.matches(key, scan)));
+            ScreenMouseEvents.allowMouseClick(screen).register((current, mouseX, mouseY, button) ->
+                    !modifiersDown(client) || allowShortcut(client, shortcuts, mapping -> mapping.matchesMouse(button)));
         });
 
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> Diy.log().info("Open the DIY console with Shift + Alt + {}",
@@ -77,18 +78,18 @@ public final class DiyLibClient implements ClientModInitializer {
     }
 
     private static boolean modifiersDown(Minecraft client) {
-        return (InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_LSHIFT)
-                || InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_RSHIFT))
-                && (InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_LALT)
-                || InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_RALT));
+        return (InputConstants.isKeyDown(client.getWindow().getWindow(), InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(client.getWindow().getWindow(), InputConstants.KEY_RSHIFT))
+                && (InputConstants.isKeyDown(client.getWindow().getWindow(), InputConstants.KEY_LALT)
+                || InputConstants.isKeyDown(client.getWindow().getWindow(), InputConstants.KEY_RALT));
     }
 
     private static void openConsole(Minecraft client) {
         if (DiyHomeScreen.OPEN) {
-            client.setScreenAndShow(null);
+            client.setScreen(null);
             return;
         }
-        client.setScreenAndShow(new DiyHomeScreen());
+        client.setScreen(new DiyHomeScreen());
     }
 
     private static final class Shortcut {
@@ -108,9 +109,9 @@ public final class DiyLibClient implements ClientModInitializer {
         }
 
         private void tick(Minecraft client) {
-            var key = KeyMappingHelper.getBoundKeyOf(mapping);
+            var key = KeyBindingHelper.getBoundKeyOf(mapping);
             boolean buttonDown = !mapping.isUnbound() && (key.getType() == InputConstants.Type.KEYSYM
-                    ? InputConstants.isKeyDown(client.getWindow(), key.getValue()) : mapping.isDown());
+                    ? InputConstants.isKeyDown(client.getWindow().getWindow(), key.getValue()) : mapping.isDown());
             if (client.isWindowActive() && buttonDown && modifiersDown(client)
                     && !(DiyClientPlatform.screen(client) instanceof KeyBindsScreen)) {
                 press(client);

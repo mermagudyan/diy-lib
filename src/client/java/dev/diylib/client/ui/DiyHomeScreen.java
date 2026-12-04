@@ -6,7 +6,7 @@ import dev.diylib.Diy;
 import dev.diylib.client.DiyFrameClock;
 import dev.diylib.client.DiyClientState;
 import dev.diylib.data.ScreenStateStore;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import dev.diylib.client.DiyKeyMappings;
 import dev.diylib.client.config.DiyClothIntegration;
 import dev.diylib.config.ConfigDocument;
@@ -22,11 +22,10 @@ import dev.diylib.query.QueryResult;
 import dev.diylib.theme.Theme;
 import dev.diylib.theme.ThemeColor;
 import dev.diylib.theme.ThemeTokens;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractScrollArea;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.diylib.client.input.KeyEvent;
+import dev.diylib.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -96,7 +95,7 @@ public final class DiyHomeScreen extends DiyScreen {
 
     public static volatile boolean OPEN;
 
-    private static final Identifier SCREEN_ID = Identifier.fromNamespaceAndPath("diylib", "console");
+    private static final ResourceLocation SCREEN_ID = new ResourceLocation("diylib", "console");
     private Tab tab;
     private ConsoleBody body;
     private QueryFilter queryFilter = QueryFilter.ALL;
@@ -184,7 +183,7 @@ public final class DiyHomeScreen extends DiyScreen {
             addRenderableWidget(consoleButton(contentX() + 124, y, 72, 20, "Cloth UI", () -> {
                 Screen screen = DiyClothIntegration.create(this);
                 if (screen != null) {
-                    minecraft.setScreenAndShow(screen);
+                    minecraft.setScreen(screen);
                 }
             }));
         }
@@ -270,9 +269,10 @@ public final class DiyHomeScreen extends DiyScreen {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        var event = new KeyEvent(keyCode, scanCode, modifiers);
         if (body != null && body.pageKey(event)) return true;
-        return super.keyPressed(event);
+        return super.keyPressed(event.key(), event.scanCode(), event.modifiers());
     }
 
     private void switchTab(Tab next) {
@@ -298,25 +298,25 @@ public final class DiyHomeScreen extends DiyScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         extractPanoramaBackdrop(graphics, partialTick);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void drawForeground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         DiyFrameClock.sample();
         DiyRenderer.withTheme(theme(), () -> drawConsole(graphics, mouseX, mouseY, partialTick));
     }
 
-    private void drawConsole(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    private void drawConsole(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         String title = getTitle().getString();
         DiyRenderer.textShadow(graphics, title, (width - font.width(title)) / 2, 13, color(ThemeTokens.TEXT));
         drawSidebarPanel(graphics);
         drawHeading(graphics, tab.label, contentTop());
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        drawWidgets(graphics, mouseX, mouseY, partialTick);
     }
 
-    private void drawPage(GuiGraphicsExtractor graphics) {
+    private void drawPage(GuiGraphics graphics) {
         switch (tab) {
             case OVERVIEW -> renderOverview(graphics);
             case MODULES -> renderModules(graphics);
@@ -327,7 +327,7 @@ public final class DiyHomeScreen extends DiyScreen {
         }
     }
 
-    private void drawSidebarPanel(GuiGraphicsExtractor graphics) {
+    private void drawSidebarPanel(GuiGraphics graphics) {
         int panelHeight = Tab.values().length * TAB_STEP + 6;
         DiyRenderer.tile(graphics, SIDEBAR_X, 40, SIDEBAR_WIDTH, panelHeight, color(ThemeTokens.SURFACE),
                 DiyOutline.solid(color(ThemeTokens.BORDER)));
@@ -340,7 +340,7 @@ public final class DiyHomeScreen extends DiyScreen {
         }
     }
 
-    private void renderOverview(GuiGraphicsExtractor graphics) {
+    private void renderOverview(GuiGraphics graphics) {
         int x = contentX();
         int width = body.layoutWidth();
         int y = bodyTop();
@@ -430,7 +430,7 @@ public final class DiyHomeScreen extends DiyScreen {
         }
     }
 
-    private void renderModules(GuiGraphicsExtractor graphics) {
+    private void renderModules(GuiGraphics graphics) {
         int x = contentX();
         int width = body.layoutWidth();
         int y = bodyTop();
@@ -486,7 +486,7 @@ public final class DiyHomeScreen extends DiyScreen {
         }
     }
 
-    private void renderConfig(GuiGraphicsExtractor graphics) {
+    private void renderConfig(GuiGraphics graphics) {
         int x = contentX();
         int width = body.layoutWidth();
         int y = contentTop() + 94;
@@ -532,7 +532,7 @@ public final class DiyHomeScreen extends DiyScreen {
                 rightX + 8, valueRow, muted());
     }
 
-    private void renderQuery(GuiGraphicsExtractor graphics) {
+    private void renderQuery(GuiGraphics graphics) {
         int x = contentX();
         int width = body.layoutWidth();
         int y = contentTop() + 46;
@@ -593,7 +593,7 @@ public final class DiyHomeScreen extends DiyScreen {
                 rightX + 8, y + height - 14, muted());
     }
 
-    private void renderData(GuiGraphicsExtractor graphics) {
+    private void renderData(GuiGraphics graphics) {
         int x = contentX();
         int width = body.layoutWidth();
         int y = contentTop() + 46;
@@ -632,7 +632,7 @@ public final class DiyHomeScreen extends DiyScreen {
         }
     }
 
-    private void renderAbout(GuiGraphicsExtractor graphics) {
+    private void renderAbout(GuiGraphics graphics) {
         int x = contentX();
         int width = body.layoutWidth();
         int y = bodyTop();
@@ -667,18 +667,18 @@ public final class DiyHomeScreen extends DiyScreen {
 
     }
 
-    private void drawHeading(GuiGraphicsExtractor graphics, String label, int y) {
+    private void drawHeading(GuiGraphics graphics, String label, int y) {
         DiyRenderer.textShadow(graphics, label, contentX(), y, color(ThemeTokens.TEXT));
     }
 
-    private void drawPanel(GuiGraphicsExtractor graphics, String title, int x, int y, int width, int height) {
+    private void drawPanel(GuiGraphics graphics, String title, int x, int y, int width, int height) {
         if (width <= 0 || height < 19) return;
         DiyRenderer.tile(graphics, x, y, width, height, color(ThemeTokens.SURFACE),
                 DiyOutline.solid(color(ThemeTokens.BORDER)));
         DiyRenderer.text(graphics, title, x + 8, y + 7, color(ThemeTokens.TEXT));
     }
 
-    private void keyValue(GuiGraphicsExtractor graphics, String key, String value, int x, int y, int width) {
+    private void keyValue(GuiGraphics graphics, String key, String value, int x, int y, int width) {
         DiyRenderer.keyValue(graphics, theme(), key, value, x, y, width);
     }
 
@@ -731,27 +731,26 @@ public final class DiyHomeScreen extends DiyScreen {
         super.removed();
     }
 
-    private final class ConsoleBody extends AbstractScrollArea {
+    private final class ConsoleBody extends DiyConsoleScrollArea {
         private final Tab page;
-        private final Identifier stateKey;
+        private final ResourceLocation stateKey;
 
         private ConsoleBody(Tab page) {
             super(contentX(), bodyTop(), Math.max(1, contentWidth()), Math.max(1, contentBottom() - bodyTop()),
-                    Component.literal(page.label), defaultSettings(18));
+                    Component.literal(page.label));
             this.page = page;
             stateKey = SCREEN_ID.withSuffix("/" + page.name().toLowerCase(Locale.ROOT));
         }
 
-        private int layoutWidth() {
-            return Math.max(1, getWidth() - (scrollable() ? scrollbarWidth() + 3 : 0));
-        }
-
         private int layoutHeight() {
-            return Math.max(getHeight(), contentHeight());
+            return Math.max(getHeight(), pageHeight());
         }
 
         @Override
-        protected int contentHeight() {
+        protected double scrollRate() { return 18.0; }
+
+        @Override
+        protected int pageHeight() {
             return switch (page) {
                 case OVERVIEW -> 174 + 11 * Diy.metrics().size();
                 case MODULES -> Math.max(48 + 20 * Diy.runtime().lifecycle().modulesInOrder().size(),
@@ -773,42 +772,25 @@ public final class DiyHomeScreen extends DiyScreen {
         }
 
         @Override
-        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-            return updateScrolling(event);
-        }
-
-        @Override
-        public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-            return scrollable() && isMouseOver(x, y) && super.mouseScrolled(x, y, horizontal, vertical);
+        public boolean mouseScrolled(double x, double y, double vertical) {
+            return scrollbarVisible() && isMouseOver(x, y) && super.mouseScrolled(x, y, vertical);
         }
 
         private boolean pageKey(KeyEvent event) {
-            if (!scrollable()) return false;
+            if (!scrollbarVisible()) return false;
             switch (event.key()) {
                 case InputConstants.KEY_PAGEUP -> setScrollAmount(scrollAmount() - getHeight());
                 case InputConstants.KEY_PAGEDOWN -> setScrollAmount(scrollAmount() + getHeight());
                 case InputConstants.KEY_HOME -> setScrollAmount(0);
-                case InputConstants.KEY_END -> setScrollAmount(maxScrollAmount());
+                case InputConstants.KEY_END -> setScrollAmount(maxScroll());
                 default -> { return false; }
             }
             return true;
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-            refreshScrollAmount();
-            // keep the clip fixed while the content scrolls
-            DiyUiLayers.clip(graphics, new DiyUiLayers.Area(getX(), getY(), layoutWidth(), getHeight()), () -> {
-                var pose = graphics.pose();
-                pose.pushMatrix();
-                try {
-                    pose.translate(0, -(int) scrollAmount());
-                    drawPage(graphics);
-                } finally {
-                    pose.popMatrix();
-                }
-            });
-            extractScrollbar(graphics, mouseX, mouseY);
+        protected void renderPage(GuiGraphics graphics) {
+            drawPage(graphics);
         }
 
         @Override

@@ -1,5 +1,7 @@
 package dev.diylib.animation;
 
+import dev.diylib.math.DiyMath;
+
 public final class RetargetableValue {
     private final long duration;
     private double start, target;
@@ -25,7 +27,7 @@ public final class RetargetableValue {
 
     public double value(long now) {
         if (start == target) return target;
-        double time = Math.clamp((now - startedAt) / (double) duration, 0, 1);
+        double time = DiyMath.clamp((now - startedAt) / (double) duration, 0, 1);
         return time >= 1 ? target : start + (target - start) * Easing.SINE_IN_OUT.apply(time);
     }
 }

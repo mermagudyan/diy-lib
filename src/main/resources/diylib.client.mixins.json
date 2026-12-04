@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "dev.diylib.client.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": ["BlockColorsAccessor", "GameRendererMixin", "ScreenAccessor", "PanoramaRendererAccessor"]
+}

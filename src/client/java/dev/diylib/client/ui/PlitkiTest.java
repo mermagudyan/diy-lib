@@ -5,15 +5,14 @@ import dev.diylib.client.DiyClientState;
 import dev.diylib.client.DiyClientPlatform;
 import net.minecraft.client.Minecraft;
 import dev.diylib.theme.ThemeTokens;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.diylib.client.input.KeyEvent;
+import dev.diylib.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,10 +27,10 @@ public final class PlitkiTest extends DiyScreen {
     private static final List<String> BIOMES = List.of(
             "plains", "forest", "taiga", "desert", "swamp", "jungle", "badlands", "ocean"
     );
-    private static final List<Identifier> BIOME_ICONS = List.of(
+    private static final List<ResourceLocation> BIOME_ICONS = List.of(
             "item/wheat_seeds", "block/oak_sapling", "block/spruce_sapling", "block/cactus_side",
             "block/lily_pad", "block/jungle_sapling", "item/brick", "item/cod"
-    ).stream().map(name -> Identifier.withDefaultNamespace("textures/" + name + ".png")).toList();
+    ).stream().map(name -> new ResourceLocation("minecraft", "textures/" + name + ".png")).toList();
 
     private final Screen parent;
     private final boolean previousDebug;
@@ -61,7 +60,7 @@ public final class PlitkiTest extends DiyScreen {
         } else if (current instanceof PlitkiTest debugScreen) {
             debugScreen.onClose();
         } else {
-            client.setScreenAndShow(new PlitkiTest(current));
+            client.setScreen(new PlitkiTest(current));
         }
     }
 
@@ -88,7 +87,7 @@ public final class PlitkiTest extends DiyScreen {
         tabs = addRenderableWidget(DiyTestTabs.create(width, false, this::addRenderableWidget, this::removeWidget,
                 () -> {
                     if (priority == null) priority = new DiyUiPriorityScreen(this);
-                    minecraft.setScreenAndShow(priority);
+                    minecraft.setScreen(priority);
                 }));
     }
 
@@ -129,7 +128,7 @@ public final class PlitkiTest extends DiyScreen {
         int actionWidth = Math.max(20, (w - 52) / 2);
         addRenderableWidget(button(x, y, actionWidth, 20, text("debug.add"), () -> openPicker(x, y)));
         var remove = button(x + actionWidth + 4, y, actionWidth, 20, text("debug.remove"), () -> {
-            samples.removeLast();
+            samples.remove(samples.size() - 1);
             page = Math.min(page, Math.max(0, samples.size() - 1) / PAGE_SIZE);
             rebuildWidgets();
         });
@@ -169,10 +168,10 @@ public final class PlitkiTest extends DiyScreen {
             var card = new DiyUiLayers.Area(x, y - 2 + offset, Math.max(0, width), 16);
             layers.add(DiyUiLayers.Plane.TILE, number, (g, mx, my, delta) -> DiyUiLayers.clip(g, card, () -> {
                 DiyRenderer.tile(g, card.x(), card.y(), card.width(), card.height(), color(ThemeTokens.SURFACE), DiyOutline.solid(color(ThemeTokens.BORDER)));
-                if (item.builtInRegistryHolder().areComponentsBound()) {
-                    g.fakeItem(new ItemStack(item), card.x() + 2, card.y());
+                if (item.builtInRegistryHolder().isBound()) {
+                    g.renderFakeItem(new ItemStack(item), card.x() + 2, card.y());
                 } else {
-                    g.blit(RenderPipelines.GUI_TEXTURED, BIOME_ICONS.get(number - 1),
+                    LegacyGui.blit(g, BIOME_ICONS.get(number - 1),
                             card.x() + 2, card.y(), 0, 0, 16, 16, 16, 16);
                 }
                 DiyMenuRows.drawLabel(g, font, Component.literal(Integer.toString(number)),
@@ -215,21 +214,21 @@ public final class PlitkiTest extends DiyScreen {
                 }));
         dropdown.popupViewport(() -> new DiyUiLayers.Area(0, 30, width, Math.max(0, height - 60)));
         dropdowns.add(dropdown.optionIcons((graphics, index, iconX, iconY) ->
-                graphics.blit(RenderPipelines.GUI_TEXTURED, BIOME_ICONS.get(index),
+                LegacyGui.blit(graphics, BIOME_ICONS.get(index),
                         iconX, iconY, 0, 0, 16, 16, 16, 16)));
         layers.add(DiyUiLayers.Plane.POPUP, new DiyUiLayers.Layer() {
             @Override
             public boolean visible() { return dropdown.isPopupVisible(); }
 
             @Override
-            public void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            public void draw(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
                 dropdown.drawInLayer(graphics, mouseX, mouseY, availableBelow(), 1);
             }
 
             @Override
             public boolean click(MouseButtonEvent event, boolean doubleClick) {
                 if (dropdown.popupHit(event.x(), event.y(), availableBelow())) {
-                    if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+                    if (event.button() == org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) {
                         dropdown.handlePopupClick(event.x(), event.y(), availableBelow());
                     }
                     return true;
@@ -262,9 +261,9 @@ public final class PlitkiTest extends DiyScreen {
             }
 
             @Override
-            public boolean key(KeyEvent event) { return dropdown.isOpen() && dropdown.keyPressed(event); }
+            public boolean key(KeyEvent event) { return dropdown.isOpen() && dropdown.keyPressed(event.key(), event.scanCode(), event.modifiers()); }
 
-            private int availableBelow() { return height - dropdown.getBottom() - 6; }
+            private int availableBelow() { return height - (dropdown.getY() + dropdown.getHeight()) - 6; }
         });
     }
 
@@ -288,7 +287,7 @@ public final class PlitkiTest extends DiyScreen {
             public boolean visible() { return context != null; }
 
             @Override
-            public void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            public void draw(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
                 context.drawInLayer(graphics, mouseX, mouseY);
             }
 
@@ -347,7 +346,7 @@ public final class PlitkiTest extends DiyScreen {
             public boolean visible() { return modal != null; }
 
             @Override
-            public void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            public void draw(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
                 modal.drawInLayer(graphics, mouseX, mouseY, delta);
             }
 
@@ -367,28 +366,30 @@ public final class PlitkiTest extends DiyScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         extractPanoramaBackdrop(graphics, delta);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void drawForeground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         DiyRenderer.withTheme(theme(), () -> drawDebug(graphics, mouseX, mouseY, delta));
     }
 
-    private void drawDebug(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    private void drawDebug(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         layers.draw(DiyUiLayers.Plane.TILE, graphics, mouseX, mouseY, delta);
-        super.extractRenderState(graphics, modal == null ? mouseX : -1, modal == null ? mouseY : -1, delta);
+        drawWidgets(graphics, modal == null ? mouseX : -1, modal == null ? mouseY : -1, delta);
         layers.draw(DiyUiLayers.Plane.POPUP, graphics, mouseX, mouseY, delta);
         layers.draw(DiyUiLayers.Plane.MODAL, graphics, mouseX, mouseY, delta);
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(double x, double y, int button) {
+        var event = new MouseButtonEvent(x, y, button);
+        boolean doubleClick = false;
         if (layers.click(event, doubleClick)) {
             return true;
         }
-        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+        if (event.button() == org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             for (ContextTile tile : contextTiles) {
                 if (tile.area().contains(event.x(), event.y())) {
                     openContext(tile.sample(), event.x(), event.y());
@@ -396,42 +397,45 @@ public final class PlitkiTest extends DiyScreen {
                 }
             }
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.mouseClicked(event.x(), event.y(), event.button());
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        return layers.release(event) || super.mouseReleased(event);
+    public boolean mouseReleased(double x, double y, int button) {
+        var event = new MouseButtonEvent(x, y, button);
+        return layers.release(event) || super.mouseReleased(event.x(), event.y(), event.button());
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        return layers.drag(event, dx, dy) || super.mouseDragged(event, dx, dy);
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        var event = new MouseButtonEvent(x, y, button);
+        return layers.drag(event, dx, dy) || super.mouseDragged(event.x(), event.y(), event.button(), dx, dy);
     }
 
     @Override
-    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-        return layers.scroll(x, y, vertical) || super.mouseScrolled(x, y, horizontal, vertical);
+    public boolean mouseScrolled(double x, double y, double vertical) {
+        return layers.scroll(x, y, vertical) || super.mouseScrolled(x, y, vertical);
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        var event = new KeyEvent(keyCode, scanCode, modifiers);
         if (layers.key(event)) {
             return true;
         }
-        if (tabs.keyPressed(event)) return true;
+        if (tabs.keyPressed(event.key(), event.scanCode(), event.modifiers())) return true;
         if (DiyContextMenu.keyboardShortcut(event) && !contextTiles.isEmpty()) {
             var available = contextTiles.stream().filter(tile -> tile.button() == getFocused()).findFirst();
-            ContextTile tile = available.orElse(contextTiles.getFirst());
-            openContext(tile.sample(), tile.button().getX(), tile.button().getBottom());
+            ContextTile tile = available.orElse(contextTiles.get(0));
+            openContext(tile.sample(), tile.button().getX(), (tile.button().getY() + tile.button().getHeight()));
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(event.key(), event.scanCode(), event.modifiers());
     }
 
     @Override
     public void onClose() {
-        minecraft.setScreenAndShow(parent);
+        minecraft.setScreen(parent);
     }
 
     boolean previousDebug() { return previousDebug; }

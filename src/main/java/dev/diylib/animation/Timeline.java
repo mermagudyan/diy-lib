@@ -37,8 +37,8 @@ public final class Timeline implements Animatable {
         if (keyframes.isEmpty()) {
             return 0.0;
         }
-        if (keyframes.size() == 1 || time <= keyframes.getFirst().time()) {
-            return keyframes.getFirst().value();
+        if (keyframes.size() == 1 || time <= keyframes.get(0).time()) {
+            return keyframes.get(0).value();
         }
         for (int i = 1; i < keyframes.size(); i++) {
             Keyframe next = keyframes.get(i);
@@ -50,11 +50,11 @@ public final class Timeline implements Animatable {
                         * next.easing().applyClamped(progress);
             }
         }
-        return keyframes.getLast().value();
+        return keyframes.get(keyframes.size() - 1).value();
     }
 
     public double duration() {
-        return keyframes.isEmpty() ? 0.0 : keyframes.getLast().time();
+        return keyframes.isEmpty() ? 0.0 : keyframes.get(keyframes.size() - 1).time();
     }
 
     public boolean isFinished() {

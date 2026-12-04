@@ -8,7 +8,7 @@ import dev.diylib.theme.ThemeManager;
 import dev.diylib.theme.ThemeTokens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +40,7 @@ public final class DiyRenderer {
         return Minecraft.getInstance().font;
     }
 
-    public static void tile(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int background,
+    public static void tile(GuiGraphics graphics, int x, int y, int width, int height, int background,
                             DiyOutline outline) {
         if (width <= 0 || height <= 0) return;
         if (outline != null && outline.mode() == DiyOutline.Mode.UNDERLAY) {
@@ -52,27 +52,27 @@ public final class DiyRenderer {
         if (outline != null) outline.draw(graphics, x, y, width, height);
     }
 
-    public static void panel(GuiGraphicsExtractor graphics, Theme theme, int x, int y, int width, int height) {
+    public static void panel(GuiGraphics graphics, Theme theme, int x, int y, int width, int height) {
         graphics.fill(x, y, x + width, y + height, theme.color(ThemeTokens.SURFACE).argb());
-        graphics.outline(x, y, width, height, theme.color(ThemeTokens.BORDER).argb());
-        graphics.horizontalLine(x + 1, x + width - 1, y + 1,
+        graphics.renderOutline(x, y, width, height, theme.color(ThemeTokens.BORDER).argb());
+        graphics.hLine(x + 1, x + width - 1, y + 1,
                 theme.color(ThemeTokens.SURFACE_ALT).withAlpha(0.6).argb());
     }
 
-    public static void card(GuiGraphicsExtractor graphics, Theme theme, int x, int y, int width, int height) {
+    public static void card(GuiGraphics graphics, Theme theme, int x, int y, int width, int height) {
         graphics.fill(x, y, x + width, y + height, theme.color(ThemeTokens.SURFACE_ALT).argb());
-        graphics.outline(x, y, width, height, theme.color(ThemeTokens.BORDER).argb());
+        graphics.renderOutline(x, y, width, height, theme.color(ThemeTokens.BORDER).argb());
     }
 
-    public static void text(GuiGraphicsExtractor graphics, String text, int x, int y, int color) {
-        graphics.text(font(), text, x, y, color, false);
+    public static void text(GuiGraphics graphics, String text, int x, int y, int color) {
+        graphics.drawString(font(), text, x, y, color, false);
     }
 
-    public static void textShadow(GuiGraphicsExtractor graphics, String text, int x, int y, int color) {
-        graphics.text(font(), text, x, y, color, true);
+    public static void textShadow(GuiGraphics graphics, String text, int x, int y, int color) {
+        graphics.drawString(font(), text, x, y, color, true);
     }
 
-    public static void ascii(GuiGraphicsExtractor graphics, AsciiCanvas canvas,
+    public static void ascii(GuiGraphics graphics, AsciiCanvas canvas,
                              int x, int y, int cellWidth, int lineHeight, int color) {
         for (int row = 0; row < canvas.height(); row++) {
             for (int column = 0; column < canvas.width(); column++) {
@@ -80,17 +80,17 @@ public final class DiyRenderer {
                 if (character == ' ' || character == '\0') {
                     continue;
                 }
-                graphics.text(font(), String.valueOf(character),
+                graphics.drawString(font(), String.valueOf(character),
                         x + column * cellWidth, y + row * lineHeight, color, false);
             }
         }
     }
 
-    public static void label(GuiGraphicsExtractor graphics, Theme theme, String text, int x, int y) {
+    public static void label(GuiGraphics graphics, Theme theme, String text, int x, int y) {
         text(graphics, text, x, y, theme.color(ThemeTokens.TEXT_MUTED).argb());
     }
 
-    public static void keyValue(GuiGraphicsExtractor graphics, Theme theme,
+    public static void keyValue(GuiGraphics graphics, Theme theme,
                                 String key, String value, int x, int y, int width) {
         label(graphics, theme, key, x, y);
         String clipped = clip(value, width - font().width(key) - 12);
@@ -98,7 +98,7 @@ public final class DiyRenderer {
         text(graphics, clipped, x + width - valueWidth, y, theme.color(ThemeTokens.TEXT).argb());
     }
 
-    public static int wrappedText(GuiGraphicsExtractor graphics, Theme theme, String text,
+    public static int wrappedText(GuiGraphics graphics, Theme theme, String text,
                                   int x, int y, int width, int color, int lineHeight) {
         for (String line : wrap(text, width)) {
             text(graphics, line, x, y, color);
@@ -149,10 +149,10 @@ public final class DiyRenderer {
         return font().plainSubstrByWidth(text, available) + ellipsis;
     }
 
-    public static void chip(GuiGraphicsExtractor graphics, Theme theme, String label, int x, int y) {
+    public static void chip(GuiGraphics graphics, Theme theme, String label, int x, int y) {
         int width = font().width(label) + 10;
         graphics.fill(x, y, x + width, y + 14, theme.color(ThemeTokens.SURFACE_ALT).argb());
-        graphics.outline(x, y, width, 14, theme.color(ThemeTokens.BORDER).argb());
+        graphics.renderOutline(x, y, width, 14, theme.color(ThemeTokens.BORDER).argb());
         text(graphics, label, x + 5, y + 3, theme.color(ThemeTokens.TEXT).argb());
     }
 
@@ -160,22 +160,22 @@ public final class DiyRenderer {
         return font().width(label) + 10;
     }
 
-    public static void statusDot(GuiGraphicsExtractor graphics, Theme theme, int x, int y, ThemeColor color) {
+    public static void statusDot(GuiGraphics graphics, Theme theme, int x, int y, ThemeColor color) {
         graphics.fill(x, y, x + 5, y + 5, color.argb());
-        graphics.outline(x, y, 5, 5, theme.color(ThemeTokens.BORDER_STRONG).argb());
+        graphics.renderOutline(x, y, 5, 5, theme.color(ThemeTokens.BORDER_STRONG).argb());
     }
 
-    public static void progress(GuiGraphicsExtractor graphics, Theme theme, int x, int y,
+    public static void progress(GuiGraphics graphics, Theme theme, int x, int y,
                                 int width, int height, double progress, ThemeColor fill) {
         graphics.fill(x, y, x + width, y + height, theme.color(ThemeTokens.SURFACE_ALT).argb());
         int filled = (int) Math.round(Math.max(0.0, Math.min(1.0, progress)) * width);
         if (filled > 0) {
             graphics.fill(x, y, x + filled, y + height, fill.argb());
         }
-        graphics.outline(x, y, width, height, theme.color(ThemeTokens.BORDER).argb());
+        graphics.renderOutline(x, y, width, height, theme.color(ThemeTokens.BORDER).argb());
     }
 
-    public static void scrollbar(GuiGraphicsExtractor graphics, Theme theme, int x, int y,
+    public static void scrollbar(GuiGraphics graphics, Theme theme, int x, int y,
                                  int height, double progress, double visibleFraction) {
         graphics.fill(x, y, x + 3, y + height, theme.color(ThemeTokens.SURFACE_ALT).argb());
         int thumb = Math.max(12, (int) Math.round(height * Math.max(0.1, visibleFraction)));
@@ -185,11 +185,11 @@ public final class DiyRenderer {
                 theme.color(ThemeTokens.BORDER_STRONG).argb());
     }
 
-    public static void dim(GuiGraphicsExtractor graphics, int width, int height, ThemeColor color) {
+    public static void dim(GuiGraphics graphics, int width, int height, ThemeColor color) {
         graphics.fill(0, 0, width, height, color.argb());
     }
 
-    public static void divider(GuiGraphicsExtractor graphics, Theme theme, int x, int y, int width) {
+    public static void divider(GuiGraphics graphics, Theme theme, int x, int y, int width) {
         graphics.fill(x, y, x + width, y + 1, theme.color(ThemeTokens.BORDER).argb());
     }
 

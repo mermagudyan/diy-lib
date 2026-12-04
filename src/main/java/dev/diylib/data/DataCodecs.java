@@ -4,7 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import dev.diylib.core.error.DiyErrorCode;
 import dev.diylib.core.error.DiyException;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Locale;
 
@@ -87,18 +87,18 @@ public final class DataCodecs {
         }
     };
 
-    public static final DataCodec<Identifier> IDENTIFIER = new DataCodec<>() {
+    public static final DataCodec<ResourceLocation> IDENTIFIER = new DataCodec<>() {
         @Override
-        public JsonElement encode(Identifier value) {
+        public JsonElement encode(ResourceLocation value) {
             return new JsonPrimitive(value.toString());
         }
 
         @Override
-        public Identifier decode(JsonElement json) {
+        public ResourceLocation decode(JsonElement json) {
             DataCodec.requirePrimitive(json);
             String value = json.getAsString();
             try {
-                return Identifier.parse(value);
+                return new ResourceLocation(value);
             } catch (RuntimeException error) {
                 throw new DiyException(DiyErrorCode.CONFIG_INVALID, "Invalid identifier: " + value, error);
             }

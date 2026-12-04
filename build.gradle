@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'fabric-loom' version "${loom_version}"
 	id 'maven-publish'
 }
 
@@ -40,15 +40,9 @@ loom {
 			// Offline development identity. Matches the run configuration used
 			// by the 26.3 reference workspace so saves and keybinds stay stable.
 			programArgs '--username', 'mermagudyan', '--uuid', 'ad96c39f1b2047a58b5802365e1cad34'
-			if (System.getProperty('os.name').toLowerCase().contains('windows')) {
-				// Vulkan shader compilation needs a larger native stack on 26.3.
-				vmArg '-Xss4M'
-				vmArg '-XX:StackShadowPages=32'
-			}
 			if (providers.systemProperty('diylib.debug').getOrElse('false').equalsIgnoreCase('true')) {
 				vmArg '-Ddiylib.debug=true'
 			}
-			vmArg '--sun-misc-unsafe-memory-access=allow'
 			vmArg '--enable-native-access=ALL-UNNAMED'
 		}
 		server {
@@ -58,18 +52,21 @@ loom {
 	}
 }
 
+sourceSets.client.java.srcDir 'src/mc1201/java'
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	// Optional: Cloth Config is used only for the generated settings screen.
 	// DIY Lib keeps its own config format and does not require Cloth at runtime.
-	def clothConfig = file('libs/cloth-config-fabric-26.3.159.jar')
+	def clothConfig = file('libs/cloth-config-11.1.118-fabric.jar')
 	if (clothConfig.exists()) {
-		compileOnly files(clothConfig)
+		modCompileOnly files(clothConfig)
 	} else {
-		compileOnly 'me.shedaniel.cloth:cloth-config-fabric:26.3.159'
+		modCompileOnly 'me.shedaniel.cloth:cloth-config-fabric:11.1.118'
 	}
 
 	def caffeine = 'com.github.ben-manes.caffeine:caffeine:3.3.1'
@@ -88,9 +85,10 @@ test {
 processResources {
 	def version = project.version
 	inputs.property 'version', version
+	inputs.property 'min_loader_version', project.min_loader_version
 
 	filesMatching('fabric.mod.json') {
-		expand 'version': version
+		expand 'version': version, 'min_loader_version': project.min_loader_version
 	}
 }
 
@@ -103,14 +101,14 @@ configurations.apiElements.outgoing.variants.named('classes') {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
+	it.options.release = 17
 }
 
 java {
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
 }
 
 jar {

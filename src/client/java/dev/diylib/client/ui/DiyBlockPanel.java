@@ -1,11 +1,9 @@
 package dev.diylib.client.ui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -24,12 +22,12 @@ public enum DiyBlockPanel {
     private static final int[] PRISMARINE_FRAMES = {0, 1, 0, 2, 0, 3, 0, 1, 2, 1, 3, 1, 0, 2, 1, 2, 3, 2, 0, 3, 1, 3};
     private static final DiyBlockPanel[] SOLIDS = {STONE, DEEPSLATE, NETHERRACK, GRAVEL, SANDSTONE, TUFF, QUARTZ, DIAMOND};
 
-    private final Identifier texture;
-    private final Identifier[] ores;
+    private final ResourceLocation texture;
+    private final ResourceLocation[] ores;
 
     DiyBlockPanel(String block, String... ores) {
         texture = texture(block);
-        this.ores = java.util.Arrays.stream(ores).map(DiyBlockPanel::texture).toArray(Identifier[]::new);
+        this.ores = java.util.Arrays.stream(ores).map(DiyBlockPanel::texture).toArray(ResourceLocation[]::new);
     }
 
     public static DiyBlockPanel random() {
@@ -41,11 +39,11 @@ public enum DiyBlockPanel {
         return skins[ThreadLocalRandom.current().nextInt(skins.length)];
     }
 
-    private static Identifier texture(String name) {
-        return Identifier.withDefaultNamespace("textures/block/" + name + ".png");
+    private static ResourceLocation texture(String name) {
+        return new ResourceLocation("minecraft", "textures/block/" + name + ".png");
     }
 
-    public void draw(GuiGraphicsExtractor g, int x, int y, int width, int height, long seed) {
+    public void draw(GuiGraphics g, int x, int y, int width, int height, long seed) {
         if (width <= 0 || height <= 0) return;
         var area = new DiyUiLayers.Area(x, y, width, height);
         if (this == PRISMARINE) {
@@ -53,9 +51,7 @@ public enum DiyBlockPanel {
             return;
         }
 
-        var block = Minecraft.getInstance().getTextureManager().getTexture(texture);
-        var sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
-        g.blit(block.getTextureView(), sampler, x, y, area.right(), area.bottom(), 0, width / 16f, 0, height / 16f);
+        LegacyGui.tile(g, texture, x, y, width, height);
         if (ores.length == 0) return;
 
         DiyUiLayers.clip(g, area, () -> {
@@ -63,20 +59,20 @@ public enum DiyBlockPanel {
                 long hash = seed + dx * 37799L + dy * 74197L;
                 hash = (hash ^ hash >>> 16) * 0x45d9f3bL;
                 if (Math.floorMod(hash, 47) != 0) continue;
-                Identifier ore = ores[Math.floorMod(hash >>> 16, ores.length)];
-                g.blit(RenderPipelines.GUI_TEXTURED, ore, x + dx, y + dy, 0, 0, 16, 16, 16, 16);
+                ResourceLocation ore = ores[Math.floorMod(hash >>> 16, ores.length)];
+                LegacyGui.blit(g, ore, x + dx, y + dy, 0, 0, 16, 16, 16, 16);
             }
         });
     }
 
-    private void drawPrismarine(GuiGraphicsExtractor graphics, DiyUiLayers.Area area) {
+    private void drawPrismarine(GuiGraphics graphics, DiyUiLayers.Area area) {
         long now = System.currentTimeMillis();
         int frame = (int) ((now / 5000) % PRISMARINE_FRAMES.length);
         int next = PRISMARINE_FRAMES[(frame + 1) % PRISMARINE_FRAMES.length];
         int tint = (Math.round(255 * (now % 5000) / 5000f) << 24) | 0xFFFFFF;
         for (int y = area.y(); y < area.bottom(); y += 16) for (int x = area.x(); x < area.right(); x += 16) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 16 * PRISMARINE_FRAMES[frame], 16, 16, 16, 64);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 16 * next, 16, 16, 16, 64, tint);
+            LegacyGui.blit(graphics, texture, x, y, 0, 16 * PRISMARINE_FRAMES[frame], 16, 16, 16, 64);
+            LegacyGui.blit(graphics, texture, x, y, 0, 16 * next, 16, 16, 16, 64, tint);
         }
     }
 
@@ -87,7 +83,7 @@ public enum DiyBlockPanel {
         };
     }
 
-    public static void panel(GuiGraphicsExtractor g, DiyBlockPanel skin, int x, int y, int width, int height, int a, int b) {
+    public static void panel(GuiGraphics g, DiyBlockPanel skin, int x, int y, int width, int height, int a, int b) {
         skin.draw(g, x, y, width, height, skin.ordinal() * 17L);
         g.fill(x, y, x + width, y + height, skin == PRISMARINE ? 0x9A102422 : 0xBC171712);
         DiyAccent.frame(g, x - 1, y - 1, width + 2, height + 2, 1,

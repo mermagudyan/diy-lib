@@ -4,10 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.diylib.client.DiyClientState;
 import dev.diylib.theme.Theme;
 import net.minecraft.client.gui.components.tabs.TabNavigationBar;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.diylib.client.input.KeyEvent;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.diylib.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -45,7 +45,7 @@ final class DiyUiPriorityScreen extends DiyScreen {
             addTile(1, Items.IRON_INGOT, x, y, tileWidth, tileHeight, 0);
             addTile(2, Items.COAL, x + tileWidth + 12, y, tileWidth, tileHeight, 0);
             addTile(3, Items.COPPER_INGOT, x + 21, y + 21, tileWidth, tileHeight, 1);
-            selected = tiles.getFirst();
+            selected = tiles.get(0);
         }
         for (Preview tile : tiles) {
             tile.group = layers.group(DiyUiLayers.Plane.TILE, tile.priority);
@@ -82,43 +82,48 @@ final class DiyUiPriorityScreen extends DiyScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int x, int y, float delta) {
+    public void renderBackground(GuiGraphics g, int x, int y, float delta) {
         extractPanoramaBackdrop(g, delta);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float delta) {
+    protected void drawForeground(GuiGraphics g, int x, int y, float delta) {
         DiyRenderer.withTheme(DiyRenderer.DARK, () -> {
             layers.draw(DiyUiLayers.Plane.TILE, g, x, y, delta);
-            g.text(font, font.plainSubstrByWidth(status.getString(), Math.max(0, width - 24)),
+            g.drawString(font, font.plainSubstrByWidth(status.getString(), Math.max(0, width - 24)),
                     12, 25, 0xFFC9C9C9);
-            super.extractRenderState(g, x, y, delta);
+            drawWidgets(g, x, y, delta);
         });
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return layers.click(event, doubleClick) || super.mouseClicked(event, doubleClick);
+    public boolean mouseClicked(double x, double y, int button) {
+        var event = new MouseButtonEvent(x, y, button);
+        boolean doubleClick = false;
+        return layers.click(event, doubleClick) || super.mouseClicked(event.x(), event.y(), event.button());
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        return layers.drag(event, dx, dy) || super.mouseDragged(event, dx, dy);
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        var event = new MouseButtonEvent(x, y, button);
+        return layers.drag(event, dx, dy) || super.mouseDragged(event.x(), event.y(), event.button(), dx, dy);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        return layers.release(event) || super.mouseReleased(event);
+    public boolean mouseReleased(double x, double y, int button) {
+        var event = new MouseButtonEvent(x, y, button);
+        return layers.release(event) || super.mouseReleased(event.x(), event.y(), event.button());
     }
 
     @Override
     public void onClose() {
-        minecraft.setScreenAndShow(parent);
+        minecraft.setScreen(parent);
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        return layers.key(event) || tabs.keyPressed(event) || super.keyPressed(event);
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        var event = new KeyEvent(keyCode, scanCode, modifiers);
+        return layers.key(event) || tabs.keyPressed(event.key(), event.scanCode(), event.modifiers()) || super.keyPressed(event.key(), event.scanCode(), event.modifiers());
     }
 
     void closeTest() {
@@ -182,7 +187,7 @@ final class DiyUiPriorityScreen extends DiyScreen {
         }
 
         @Override
-        public void draw(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        public void draw(GuiGraphics g, int mx, int my, float delta) {
             Theme theme = DiyRenderer.theme();
             DiyRenderer.tile(g, area.x(), area.y(), area.width(), area.height(),
                     theme.color(dev.diylib.theme.ThemeTokens.SURFACE).argb(),
@@ -199,7 +204,7 @@ final class DiyUiPriorityScreen extends DiyScreen {
 
         @Override
         public boolean click(MouseButtonEvent event, boolean doubleClick) {
-            if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
+            if (event.button() != org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
             selected = this;
             status = label("drag");
             resizing = event.x() >= area.right() - 10 && event.y() >= area.bottom() - 10;
