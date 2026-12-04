@@ -200,7 +200,7 @@ public final class DiyHomeScreen extends DiyScreen {
 
         int sliderWidth = Math.min(260, contentWidth() - 8);
         addRenderableWidget(new DiySlider(contentX(), second + 24, sliderWidth, 18,
-                "UI scale", 0.5, 2.0, DiyClientState.uiScale(), value -> {
+                "Saved demo value", 0.5, 2.0, DiyClientState.uiScale(), value -> {
             DiyClientState.setUiScale(value);
         }));
     }
@@ -520,7 +520,7 @@ public final class DiyHomeScreen extends DiyScreen {
         keyValue(graphics, "Debug", DiyClientState.debug() ? "on" : "off",
                 rightX + 8, valueRow, rightWidth - 16);
         valueRow += 11;
-        keyValue(graphics, "UI scale", String.format(Locale.ROOT, "%.2f", DiyClientState.uiScale()),
+        keyValue(graphics, "Saved demo value", String.format(Locale.ROOT, "%.2f", DiyClientState.uiScale()),
                 rightX + 8, valueRow, rightWidth - 16);
         valueRow += 11;
         keyValue(graphics, "Query limit", String.valueOf(Diy.config().get("diylib")
