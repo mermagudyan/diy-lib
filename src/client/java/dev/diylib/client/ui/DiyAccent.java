@@ -2,6 +2,8 @@ package dev.diylib.client.ui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import dev.diylib.theme.DiyColorMath;
+import dev.diylib.theme.DiyVersionAccent;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import java.util.*;
 
@@ -82,6 +84,8 @@ public final class DiyAccent {
     }
 
     public static Component heading(String text) {
+        var palette = DiyVersionAccent.forMinecraft(SharedConstants.getCurrentVersion().id());
+        if (palette != null) return animated(text, palette.first(), palette.last());
         int gold = 0xFFE8BE68;
         return animated(text, tone(gold, -.18f), tone(gold, .26f));
     }

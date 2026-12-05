@@ -66,9 +66,12 @@ public class DiySlider extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         DiySliderTrack.draw(graphics, DiyRenderer.font(), getX(), getY(), getWidth(), getHeight(),
-                ratio(), display.apply(value), isHoveredOrFocused(), movable(), handleStyle);
+                ratio(), display.apply(value), isHighlighted(), movable(), handleStyle);
         DiySliderTrack.cursor(graphics, isHovered(), movable(), dragging);
     }
 

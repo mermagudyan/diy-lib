@@ -1,7 +1,7 @@
 package dev.diylib.client.ui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
@@ -35,7 +35,7 @@ record DiyItemGlint(float texelsX, float texelsY, float angle, float u, float v)
             pose.translate(x, y);
             pose.scale(1 / texelsX, 1 / texelsY);
             pose.rotate(-angle);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, ItemFeatureRenderer.ENCHANTED_GLINT_ITEM,
+            graphics.blit(GuiPipeline.TEXTURED, ItemFeatureRenderer.ENCHANTED_GLINT_ITEM,
                     -extent, -extent, u - extent, v - extent, extent * 2, extent * 2, UV_UNITS, UV_UNITS, color);
         } finally {
             pose.popMatrix();

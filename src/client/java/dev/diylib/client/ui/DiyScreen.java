@@ -25,13 +25,16 @@ public abstract class DiyScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         Theme theme = theme();
         graphics.fill(0, 0, width, height, theme.color(ThemeTokens.BACKDROP).argb());
     }
 
     protected void extractPanoramaBackdrop(GuiGraphicsExtractor graphics, float partialTick) {
-        extractPanorama(graphics, partialTick);
+        extractPanorama(graphics);
         graphics.fill(0, 0, width, height, 0x3A1C1C1C);
     }
 

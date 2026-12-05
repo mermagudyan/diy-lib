@@ -45,10 +45,13 @@ public final class DiyButton extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         var theme = DiyRenderer.theme();
         DiyOutline outline = selected && normal == null ? DiyOutline.solid(theme.color(ThemeTokens.ACCENT).argb()) : normal;
-        DiyControlSkin.button(graphics, getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(), outline, focus);
+        DiyControlSkin.button(graphics, getX(), getY(), getWidth(), getHeight(), active, isHighlighted(), outline, focus);
         int foreground = theme.color(active ? ThemeTokens.TEXT : ThemeTokens.TEXT_MUTED).argb();
         Font font = DiyRenderer.font();
         String label = DiyRenderer.clip(getMessage().getString(), getWidth() - 8);

@@ -1,7 +1,7 @@
 package dev.diylib.client.ui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public final class DiyControlSkin {
@@ -22,7 +22,7 @@ public final class DiyControlSkin {
                               boolean highlighted, DiyOutline normal, DiyOutline focus, DiyOutline.Mode enchantedMode) {
         if (width <= 0 || height <= 0) return;
         if (!active) {
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, DISABLED, x, y, width, height);
+            g.blitSprite(GuiPipeline.TEXTURED, DISABLED, x, y, width, height);
             enchanted(g, x, y, width, height, enchantedMode);
             long millis = System.nanoTime() / 1_000_000L;
             int light = 0xFFA48AC2, dark = 0xFF604780;
@@ -37,11 +37,11 @@ public final class DiyControlSkin {
             outline.draw(g, x, y, width, height);
             if (width > 2 && height > 2) {
                 DiyUiLayers.clip(g, new DiyUiLayers.Area(x + 1, y + 1, width - 2, height - 2),
-                        () -> g.blitSprite(RenderPipelines.GUI_TEXTURED, texture, x, y, width, height));
+                        () -> g.blitSprite(GuiPipeline.TEXTURED, texture, x, y, width, height));
             }
             return;
         }
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, texture, x, y, width, height);
+        g.blitSprite(GuiPipeline.TEXTURED, texture, x, y, width, height);
         if (outline != null) outline.draw(g, x, y, width, height);
     }
 

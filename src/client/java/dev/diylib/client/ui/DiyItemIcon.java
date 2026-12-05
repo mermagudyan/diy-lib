@@ -1,7 +1,7 @@
 package dev.diylib.client.ui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
@@ -17,7 +17,7 @@ public final class DiyItemIcon {
         var id = BuiltInRegistries.ITEM.getKey(item);
         var texture = Identifier.fromNamespaceAndPath(id.getNamespace(),
                 "textures/" + (item instanceof BlockItem ? "block/" : "item/") + id.getPath() + ".png");
-        g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, 16, 16, 16, 16);
+        g.blit(GuiPipeline.TEXTURED, texture, x, y, 0, 0, 16, 16, 16, 16);
     }
 
     private DiyItemIcon() {}

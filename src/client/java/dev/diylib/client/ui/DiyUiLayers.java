@@ -494,9 +494,10 @@ public final class DiyUiLayers {
 
     private record WidgetLayer(AbstractWidget widget) implements Layer {
         @Override public void draw(GuiGraphicsExtractor g, int x, int y, float delta) {
-            widget.extractRenderState(g, x, y, delta);
+            if (x == g.mouseX() && y == g.mouseY()) widget.extractRenderState(g);
+            else g.extractWithoutMouse(() -> widget.extractRenderState(g));
         }
-        @Override public boolean visible() { return widget.visible; }
+        @Override public boolean visible() { return widget.isVisible(); }
         @Override public boolean click(MouseButtonEvent event, boolean doubleClick) { return widget.mouseClicked(event, doubleClick); }
         @Override public boolean release(MouseButtonEvent event) { return widget.mouseReleased(event); }
         @Override public boolean drag(MouseButtonEvent event, double dx, double dy) { return widget.mouseDragged(event, dx, dy); }

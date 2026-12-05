@@ -2,7 +2,7 @@ package dev.diylib.client.mixin;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import dev.diylib.client.render.DiyBlurMarker;
 import dev.diylib.client.render.DiyRegionBlur;
 import net.minecraft.client.Minecraft;

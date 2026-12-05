@@ -5,7 +5,6 @@ import com.mojang.blaze3d.resource.CrossFrameResourcePool;
 import com.mojang.blaze3d.resource.RenderTargetDescriptor;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.backend.opengl.GlTexture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.PostChainConfig;
@@ -27,13 +26,12 @@ public final class DiyRegionBlur implements AutoCloseable {
     private static final int ROUNDS = 3;
     private static final Identifier MAIN = PostChain.MAIN_TARGET_ID;
     private static final Identifier SWAP = Identifier.fromNamespaceAndPath("diylib", "blur_swap");
-    private static final Identifier SCREEN_QUAD = Identifier.withDefaultNamespace("core/screenquad");
+    private static final Identifier SCREEN_TRIANGLE = Identifier.withDefaultNamespace("core/screentriangle");
     private static final Identifier BOX_BLUR = Identifier.withDefaultNamespace("post/box_blur");
 
     private final CrossFrameResourcePool pool = new CrossFrameResourcePool(3);
     private final ProjectionMatrixBuffer projection = new ProjectionMatrixBuffer("DIY UI blur");
     private final Map<Integer, PostChain> chains = new HashMap<>();
-    private OpenGlRegionCopy glCopy;
 
     public void apply(RenderTarget target, DiyBlurMarker marker) {
         var bounds = marker.bounds();
@@ -70,13 +68,10 @@ public final class DiyRegionBlur implements AutoCloseable {
     }
 
     private void copy(GpuTexture source, GpuTexture destination, int sx, int sy, int dx, int dy, int width, int height) {
-        if (source instanceof GlTexture glSource && destination instanceof GlTexture glDestination) {
-            if (glCopy == null) glCopy = new OpenGlRegionCopy();
-            glCopy.copy(glSource, glDestination, sx, sy, dx, dy, width, height);
-            return;
-        }
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(source, destination,
+        var encoder = RenderSystem.getDevice().createCommandEncoder();
+        encoder.copyTextureToTexture(source, destination,
                 0, dx, dy, sx, sy, width, height);
+        encoder.submit();
     }
 
     private PostChain createChain(Minecraft minecraft, int radius) {
@@ -96,7 +91,7 @@ public final class DiyRegionBlur implements AutoCloseable {
     }
 
     private static PostChainConfig.Pass pass(Identifier input, Identifier output, Vector2f direction, int radius) {
-        return new PostChainConfig.Pass(SCREEN_QUAD, BOX_BLUR,
+        return new PostChainConfig.Pass(SCREEN_TRIANGLE, BOX_BLUR,
                 List.of(new PostChainConfig.TargetInput("In", input, false, true)), output,
                 Map.of("BlurConfig", List.of(new UniformValue.Vec2Uniform(direction), new UniformValue.FloatUniform(radius))));
     }
@@ -104,7 +99,6 @@ public final class DiyRegionBlur implements AutoCloseable {
     public void endFrame() { pool.endFrame(); }
 
     @Override public void close() {
-        if (glCopy != null) glCopy.close();
         chains.values().forEach(PostChain::close);
         projection.close();
         pool.close();

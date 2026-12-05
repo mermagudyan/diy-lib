@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -62,10 +62,10 @@ public final class DiySliderTrack {
         int x = center - handleWidth / 2;
         if (style == HandleStyle.BEDROCK) {
             int tint = enabled ? 0xFFFFFFFF : 0xFF777777;
-            g.blit(RenderPipelines.GUI_TEXTURED, DiyControlSkin.BEDROCK, x, y, 3, 0,
+            g.blit(GuiPipeline.TEXTURED, DiyControlSkin.BEDROCK, x, y, 3, 0,
                     handleWidth, height, Math.min(8, handleWidth), 16, 16, 16, tint);
         } else {
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, hovered ? HIGHLIGHT : HANDLE,
+            g.blitSprite(GuiPipeline.TEXTURED, hovered ? HIGHLIGHT : HANDLE,
                     x, y, handleWidth, height, enabled ? 0xFFFFFFFF : 0xFF777777);
             if (!enabled || style == HandleStyle.ENCHANTED) DiyControlSkin.enchanted(g, x, y, handleWidth, height);
         }

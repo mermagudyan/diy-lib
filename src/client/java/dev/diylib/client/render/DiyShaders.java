@@ -4,9 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
@@ -16,7 +15,7 @@ import java.util.Objects;
 public final class DiyShaders {
     static final String UNIFORMS = "DiyShaderParams";
     static final String SOURCE = "Source";
-    private static final Identifier SCREEN_TRIANGLE = Identifier.withDefaultNamespace("core/screenquad");
+    private static final Identifier SCREEN_TRIANGLE = Identifier.withDefaultNamespace("core/screentriangle");
     private static final Map<Identifier, Program> PROGRAMS = new HashMap<>();
 
     private DiyShaders() {}
@@ -41,7 +40,7 @@ public final class DiyShaders {
                 .withVertexShader(vertex).withFragmentShader(fragment)
                 .withBindGroupLayout(layout.build()).withColorTargetState(ColorTargetState.DEFAULT)
                 .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false).build();
-        var program = new Program(id, vertex, fragment, samplesSource, RenderPipelines.registerOptional(pipeline));
+        var program = new Program(id, vertex, fragment, samplesSource, pipeline);
         PROGRAMS.put(id, program);
         return program;
     }
