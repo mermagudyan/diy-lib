@@ -54,8 +54,11 @@ public class DiyToggle extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-        drawBox(g, getX(), getY(), getWidth(), getHeight(), checked, isHoveredOrFocused(), active);
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+        int mx = g.mouseX();
+        int my = g.mouseY();
+        float delta = g.partialTicks();
+        drawBox(g, getX(), getY(), getWidth(), getHeight(), checked, isHighlighted(), active);
         handleCursor(g);
     }
 

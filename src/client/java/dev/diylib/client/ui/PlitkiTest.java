@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.tabs.MenuTabBar;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -206,7 +206,7 @@ public final class PlitkiTest extends DiyScreen {
                 if (item.builtInRegistryHolder().areComponentsBound()) {
                     g.fakeItem(new ItemStack(item), card.x() + 2, card.y());
                 } else {
-                    g.blit(RenderPipelines.GUI_TEXTURED, BIOME_ICONS.get(number - 1),
+                    g.blit(GuiPipeline.TEXTURED, BIOME_ICONS.get(number - 1),
                             card.x() + 2, card.y(), 0, 0, 16, 16, 16, 16);
                 }
                 DiyMenuRows.drawLabel(g, font, Component.literal(Integer.toString(number)),
@@ -249,7 +249,7 @@ public final class PlitkiTest extends DiyScreen {
                 }));
         dropdown.popupViewport(() -> new DiyUiLayers.Area(0, 30, width, Math.max(0, height - 60)));
         dropdowns.add(dropdown.optionIcons((graphics, index, iconX, iconY) ->
-                graphics.blit(RenderPipelines.GUI_TEXTURED, BIOME_ICONS.get(index),
+                graphics.blit(GuiPipeline.TEXTURED, BIOME_ICONS.get(index),
                         iconX, iconY, 0, 0, 16, 16, 16, 16)));
         layers.add(DiyUiLayers.Plane.POPUP, new DiyUiLayers.Layer() {
             @Override
@@ -401,18 +401,25 @@ public final class PlitkiTest extends DiyScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
         extractPanoramaBackdrop(graphics, delta);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
         DiyRenderer.withTheme(theme(), () -> drawDebug(graphics, mouseX, mouseY, delta));
     }
 
     private void drawDebug(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         layers.draw(DiyUiLayers.Plane.TILE, graphics, mouseX, mouseY, delta);
-        super.extractRenderState(graphics, modal == null ? mouseX : -1, modal == null ? mouseY : -1, delta);
+        if (modal == null) super.extractRenderState(graphics);
+        else graphics.extractWithoutMouse(() -> super.extractRenderState(graphics));
         layers.draw(DiyUiLayers.Plane.POPUP, graphics, mouseX, mouseY, delta);
         layers.draw(DiyUiLayers.Plane.MODAL, graphics, mouseX, mouseY, delta);
     }

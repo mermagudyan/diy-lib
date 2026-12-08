@@ -90,17 +90,23 @@ final class DiyUiPriorityScreen extends DiyScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int x, int y, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int x = g.mouseX();
+        int y = g.mouseY();
+        float delta = g.partialTicks();
         extractPanoramaBackdrop(g, delta);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int x = g.mouseX();
+        int y = g.mouseY();
+        float delta = g.partialTicks();
         DiyRenderer.withTheme(DiyRenderer.DARK, () -> {
             layers.draw(DiyUiLayers.Plane.TILE, g, x, y, delta);
             g.text(font, font.plainSubstrByWidth(status.getString(), Math.max(0, width - 24)),
                     12, 25, 0xFFC9C9C9);
-            super.extractRenderState(g, x, y, delta);
+            super.extractRenderState(g);
         });
     }
 
@@ -191,8 +197,8 @@ final class DiyUiPriorityScreen extends DiyScreen {
             secondButton.setX(area.x() + 28);
             secondButton.setY(area.bottom() - 17);
             boolean fits = area.width() >= 72 && area.height() >= 45;
-            firstButton.visible = fits;
-            secondButton.visible = fits;
+            firstButton.setVisible(fits);
+            secondButton.setVisible(fits);
         }
 
         @Override

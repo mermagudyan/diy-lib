@@ -298,12 +298,18 @@ public final class DiyHomeScreen extends DiyScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         extractPanoramaBackdrop(graphics, partialTick);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         DiyFrameClock.sample();
         DiyRenderer.withTheme(theme(), () -> drawConsole(graphics, mouseX, mouseY, partialTick));
     }
@@ -313,7 +319,7 @@ public final class DiyHomeScreen extends DiyScreen {
         DiyRenderer.textShadow(graphics, title, (width - font.width(title)) / 2, 13, color(ThemeTokens.TEXT));
         drawSidebarPanel(graphics);
         drawHeading(graphics, tab.label, contentTop());
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private void drawPage(GuiGraphicsExtractor graphics) {
@@ -795,7 +801,10 @@ public final class DiyHomeScreen extends DiyScreen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float delta = graphics.partialTicks();
             refreshScrollAmount();
             // keep the clip fixed while the content scrolls
             DiyUiLayers.clip(graphics, new DiyUiLayers.Area(getX(), getY(), layoutWidth(), getHeight()), () -> {
@@ -808,7 +817,7 @@ public final class DiyHomeScreen extends DiyScreen {
                     pose.popMatrix();
                 }
             });
-            extractScrollbar(graphics, mouseX, mouseY);
+            extractScrollbar(graphics);
         }
 
         @Override

@@ -5,13 +5,12 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.diylib.core.log.DiyLog;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector4f;
 import org.joml.Vector4fc;
@@ -72,7 +71,7 @@ public final class DiyShaderPass implements AutoCloseable {
     private CompiledRenderPipeline lastPipeline, failedPipeline;
     private GpuTextureView lastSource;
     private long updatedAt, submitted, reused, allocations;
-    private boolean ready, registered, closed;
+    private boolean ready, closed;
 
     DiyShaderPass(RenderPipeline pipeline, boolean samplesSource, Options options) {
         this.pipeline = pipeline;
@@ -96,7 +95,7 @@ public final class DiyShaderPass implements AutoCloseable {
         if (source != null && target != null && source.texture() == target.getColorTexture())
             throw new IllegalArgumentException("Use a separate pass for each step that reads a previous output");
         Objects.requireNonNull(values, "uniforms");
-        var compiled = RenderSystem.getCompiledPipelineNullable(pipeline);
+        var compiled = RenderSystem.getCompiledPipelineNullable(pipeline, RenderPassLayouts.COLOR_ONLY.subpass(0));
         if (compiled == null || compiled == failedPipeline) {
             ready = false;
             return false;
@@ -127,7 +126,7 @@ public final class DiyShaderPass implements AutoCloseable {
                 staging.putFloat(values.x).putFloat(values.y).putFloat(values.z).putFloat(values.w).flip();
                 encoder.writeToBuffer(uniformBuffer.slice(), staging);
             }
-            try (var pass = encoder.createRenderPass(() -> textureId.toString(), target.getColorTextureView(), TRANSPARENT)) {
+            try (var pass = encoder.createRenderPass(() -> textureId.toString(), RenderPassLayouts.COLOR_ONLY, target.getColorTextureView(), TRANSPARENT)) {
                 pass.setPipeline(compiled);
                 pass.setUniform(DiyShaders.UNIFORMS, uniformBuffer);
                 if (source != null)
@@ -166,19 +165,11 @@ public final class DiyShaderPass implements AutoCloseable {
     public boolean draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
         RenderSystem.assertOnRenderThread();
         if (!ready || width <= 0 || height <= 0) return false;
-        if (!registered) {
-            Minecraft.getInstance().getTextureManager().register(textureId, new ShaderTexture(target, options.filter));
-            registered = true;
-        }
-        graphics.blit(textureId, x, y, x + width, y + height, 0, 1, 0, 1);
+        graphics.blit(target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(options.filter), x, y, x + width, y + height, 0, 1, 0, 1);
         return true;
     }
 
     private void closeTarget() {
-        if (registered) {
-            Minecraft.getInstance().getTextureManager().release(textureId);
-            registered = false;
-        }
         if (target != null) {
             target.destroyBuffers();
             target = null;
@@ -199,13 +190,4 @@ public final class DiyShaderPass implements AutoCloseable {
         }
     }
 
-    private static final class ShaderTexture extends AbstractTexture {
-        private ShaderTexture(TextureTarget target, FilterMode filter) {
-            texture = target.getColorTexture();
-            textureView = target.getColorTextureView();
-            sampler = RenderSystem.getSamplerCache().getClampToEdge(filter);
-        }
-
-        @Override public void close() {}
-    }
 }

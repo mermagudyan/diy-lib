@@ -40,12 +40,15 @@ public final class DiyRangeSlider extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+        int mx = g.mouseX();
+        int my = g.mouseY();
+        float delta = g.partialTicks();
         DiySliderTrack.line(g, getX(), getY(), getWidth(), getHeight(), range.lower(), range.upper(), movable());
         DiySliderTrack.handle(g, DiySliderTrack.position(getX(), getWidth(), range.lower()),
-                getY(), getWidth(), getHeight(), !upper && isHoveredOrFocused(), movable(), handleStyle);
+                getY(), getWidth(), getHeight(), !upper && isHighlighted(), movable(), handleStyle);
         DiySliderTrack.handle(g, DiySliderTrack.position(getX(), getWidth(), range.upper()),
-                getY(), getWidth(), getHeight(), upper && isHoveredOrFocused(), movable(), handleStyle);
+                getY(), getWidth(), getHeight(), upper && isHighlighted(), movable(), handleStyle);
         DiySliderTrack.cursor(g, isHovered(), movable(), dragging);
     }
 

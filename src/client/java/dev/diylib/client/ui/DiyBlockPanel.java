@@ -4,7 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import java.util.concurrent.ThreadLocalRandom;
@@ -55,7 +55,7 @@ public enum DiyBlockPanel {
 
         var block = Minecraft.getInstance().getTextureManager().getTexture(texture);
         var sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
-        g.blit(block.getTextureView(), sampler, x, y, area.right(), area.bottom(), 0, width / 16f, 0, height / 16f);
+        g.blit(block.textureView(), sampler, x, y, area.right(), area.bottom(), 0, width / 16f, 0, height / 16f);
         if (ores.length == 0) return;
 
         DiyUiLayers.clip(g, area, () -> {
@@ -64,7 +64,7 @@ public enum DiyBlockPanel {
                 hash = (hash ^ hash >>> 16) * 0x45d9f3bL;
                 if (Math.floorMod(hash, 47) != 0) continue;
                 Identifier ore = ores[Math.floorMod(hash >>> 16, ores.length)];
-                g.blit(RenderPipelines.GUI_TEXTURED, ore, x + dx, y + dy, 0, 0, 16, 16, 16, 16);
+                g.blit(GuiPipeline.TEXTURED, ore, x + dx, y + dy, 0, 0, 16, 16, 16, 16);
             }
         });
     }
@@ -75,8 +75,8 @@ public enum DiyBlockPanel {
         int next = PRISMARINE_FRAMES[(frame + 1) % PRISMARINE_FRAMES.length];
         int tint = (Math.round(255 * (now % 5000) / 5000f) << 24) | 0xFFFFFF;
         for (int y = area.y(); y < area.bottom(); y += 16) for (int x = area.x(); x < area.right(); x += 16) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 16 * PRISMARINE_FRAMES[frame], 16, 16, 16, 64);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 16 * next, 16, 16, 16, 64, tint);
+            graphics.blit(GuiPipeline.TEXTURED, texture, x, y, 0, 16 * PRISMARINE_FRAMES[frame], 16, 16, 16, 64);
+            graphics.blit(GuiPipeline.TEXTURED, texture, x, y, 0, 16 * next, 16, 16, 16, 64, tint);
         }
     }
 

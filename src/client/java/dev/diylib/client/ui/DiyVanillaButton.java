@@ -52,12 +52,15 @@ public final class DiyVanillaButton extends Button.Plain {
         };
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float tick) {
+    @Override protected void extractContents(GuiGraphicsExtractor g) {
+        int mx = g.mouseX();
+        int my = g.mouseY();
+        float tick = g.partialTicks();
         if (active && normal == null && focus == null) {
-            super.extractContents(g, mx, my, tick);
+            super.extractContents(g);
             return;
         }
-        DiyControlSkin.button(g, getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(),
+        DiyControlSkin.button(g, getX(), getY(), getWidth(), getHeight(), active, isHighlighted(),
                 normal, focus, enchantedMode);
         extractDefaultLabel(g.textRendererForWidget(this, GuiGraphicsExtractor.HoveredTextEffects.NONE));
     }

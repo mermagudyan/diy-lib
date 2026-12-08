@@ -109,7 +109,7 @@ public class DiyModal {
             baseline += font.lineHeight;
         }
         for (AbstractWidget button : buttons) {
-            button.extractRenderState(graphics, mouseX, mouseY, delta);
+            button.extractRenderState(graphics);
         }
         graphics.disableScissor();
     }
@@ -154,7 +154,7 @@ public class DiyModal {
 
     private boolean canFocus(int index) {
         AbstractWidget button = buttons.get(index);
-        return button.active && button.visible && button.getY() < y + height;
+        return button.active && button.isVisible() && button.getY() < y + height;
     }
 
     private void moveFocus(int direction) {

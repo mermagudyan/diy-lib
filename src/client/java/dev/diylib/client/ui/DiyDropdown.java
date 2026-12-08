@@ -292,7 +292,10 @@ public class DiyDropdown extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         double progress = openingProgress();
         if (!open && progress == 0) {
             int below = popupViewport != null ? Integer.MAX_VALUE
@@ -318,14 +321,14 @@ public class DiyDropdown extends AbstractWidget {
     }
 
     private int border(Theme theme) {
-        return theme.color(open || isHoveredOrFocused() || openingProgress() > 0
+        return theme.color(open || isHighlighted() || openingProgress() > 0
                 ? ThemeTokens.BORDER_STRONG : ThemeTokens.BORDER).argb();
     }
 
     private void drawAnchor(GuiGraphicsExtractor graphics, boolean joined, double progress) {
         Theme theme = theme();
         int x = getX(), y = getY(), right = getRight(), bottom = getBottom();
-        boolean highlighted = open || isHoveredOrFocused() || progress > 0;
+        boolean highlighted = open || isHighlighted() || progress > 0;
         graphics.fill(x, y, right, bottom,
                 theme.color(highlighted ? ThemeTokens.SURFACE_HOVER : ThemeTokens.SURFACE_ALT).argb());
         if (!joined) {
@@ -399,9 +402,11 @@ public class DiyDropdown extends AbstractWidget {
     }
 
     @Override
-    protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         if (!open) {
-            super.extractTooltipForNextRenderPass(graphics, mouseX, mouseY);
+            super.extractTooltipForNextRenderPass(graphics);
         }
     }
 
